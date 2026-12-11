@@ -3,11 +3,18 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import Cliente
-from app.schemas.cliente import ClienteCreate, ClienteRead, ClienteUpdate
+from app.api.deps import usuario_actual
+from app.models import Cliente, Consentimiento
+from app.schemas.cliente import (
+    ClienteCreate,
+    ClienteRead,
+    ClienteUpdate,
+    ConsentimientoCreate,
+    ConsentimientoRead,
+)
 from app.schemas.common import Page
 
-router = APIRouter(prefix="/clientes", tags=["clientes"])
+router = APIRouter(prefix="/clientes", tags=["clientes"], dependencies=[Depends(usuario_actual)])
 
 
 def _get_or_404(db: Session, cliente_id: int) -> Cliente:
@@ -63,3 +70,23 @@ def baja_cliente(cliente_id: int, db: Session = Depends(get_db)):
     cliente = _get_or_404(db, cliente_id)
     cliente.activo = False
     db.commit()
+
+
+@router.get("/{cliente_id}/consentimientos", response_model=list[ConsentimientoRead])
+def listar_consentimientos(cliente_id: int, db: Session = Depends(get_db)):
+    return _get_or_404(db, cliente_id).consentimientos
+
+
+@router.post(
+    "/{cliente_id}/consentimientos",
+    response_model=ConsentimientoRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def registrar_consentimiento(cliente_id: int, datos: ConsentimientoCreate, db: Session = Depends(get_db)):
+    """Alta o revocación (otorgado = false) de un consentimiento. Nunca se borran."""
+    _get_or_404(db, cliente_id)
+    c = Consentimiento(cliente_id=cliente_id, **datos.model_dump())
+    db.add(c)
+    db.commit()
+    db.refresh(c)
+    return c

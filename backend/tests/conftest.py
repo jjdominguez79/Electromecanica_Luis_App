@@ -18,7 +18,9 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.core.security import hash_password  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
+from app.models import Empleado, Usuario  # noqa: E402
 from app.main import app  # noqa: E402
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,13 +40,50 @@ def _limpiar():
     yield
     with engine.begin() as conn:
         conn.execute(
-            text("TRUNCATE lineas_factura, facturas, vehiculos, clientes RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE partes_trabajo, tareas_orden, lineas_orden, lineas_presupuesto, "
+                "ordenes_reparacion, presupuestos, recepciones, lecturas_km, vehiculo_titulares, "
+                "consentimientos, lineas_factura, facturas, vehiculos, clientes, empleados, "
+                "auditoria, usuarios, series RESTART IDENTITY CASCADE"
+            )
         )
+        conn.execute(
+            text(
+                "UPDATE configuracion_taller SET razon_social = '', nif = '', precio_hora = 45, "
+                "tipo_iva = 21, validez_presupuesto_dias = 12 WHERE id = 1"
+            )
+        )
+
+
+def crear_usuario(username: str, rol: str, password: str = "secreto123", empleado: str | None = None) -> int:
+    with SessionLocal() as s:
+        u = Usuario(username=username, nombre=username.title(), rol=rol, password_hash=hash_password(password))
+        s.add(u)
+        s.flush()
+        if empleado:
+            s.add(Empleado(nombre=empleado, usuario_id=u.id))
+        s.commit()
+        return u.id
+
+
+def cliente_con_rol(username: str, rol: str, empleado: str | None = None) -> TestClient:
+    crear_usuario(username, rol, empleado=empleado)
+    c = TestClient(app)
+    r = c.post("/api/v1/auth/login", data={"username": username, "password": "secreto123"})
+    assert r.status_code == 200, r.text
+    c.headers["Authorization"] = f"Bearer {r.json()['access_token']}"
+    return c
+
+
+@pytest.fixture
+def anonimo():
+    return TestClient(app)
 
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    """Cliente autenticado como gerente (acceso completo)."""
+    return cliente_con_rol("gerente", "gerente")
 
 
 @pytest.fixture
