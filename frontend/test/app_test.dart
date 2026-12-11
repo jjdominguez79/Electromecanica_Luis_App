@@ -3,40 +3,109 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:taller_app/api/api_client.dart';
 import 'package:taller_app/main.dart';
 
-void main() {
-  testWidgets('muestra los clientes que devuelve la API', (tester) async {
-    final mock = MockClient((request) async {
-      expect(request.url.path, '/api/v1/clientes');
-      return http.Response(
-        jsonEncode({
-          'items': [
-            {
-              'id': 1,
-              'nombre': 'Talleres Pérez SL',
-              'nif': 'B12345678',
-              'activo': true,
-            },
-          ],
-          'total': 1,
-          'limit': 50,
-          'offset': 0,
-        }),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
-    });
+http.Response _json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
 
+Map<String, dynamic> _pagina(List<Map<String, dynamic>> items) => {
+  'items': items,
+  'total': items.length,
+  'limit': 50,
+  'offset': 0,
+};
+
+MockClient _api(String rol) => MockClient((request) async {
+  final path = request.url.path;
+  if (path == '/api/v1/auth/login') {
+    return request.body.contains('password=buena')
+        ? _json({'access_token': 'tok', 'token_type': 'bearer'})
+        : _json({'detail': 'Usuario o contraseña incorrectos'}, 401);
+  }
+  expect(request.headers['Authorization'], 'Bearer tok');
+  return switch (path) {
+    '/api/v1/auth/me' => _json({
+      'id': 1,
+      'username': 'u',
+      'nombre': 'Usuario Prueba',
+      'rol': rol,
+      'activo': true,
+      'empleado_id': rol == 'mecanico' ? 7 : null,
+    }),
+    '/api/v1/recepciones' => _json(
+      _pagina([
+        {
+          'id': 3,
+          'codigo': 'RD2026/00003',
+          'fecha_entrada': '2026-12-11T09:30:00Z',
+          'estado': 'abierta',
+          'finalidad': 'presupuesto',
+          'cliente_id': 1,
+          'vehiculo_id': 1,
+          'fecha_prevista_entrega': null,
+          'nombre_cliente': 'Ana García',
+          'nif_cliente': null,
+          'direccion_cliente': null,
+          'telefono_cliente': null,
+          'matricula': '1234BCD',
+          'descripcion_vehiculo': 'Seat León',
+        },
+      ]),
+    ),
+    '/api/v1/ordenes' => _json(_pagina([])),
+    _ => _json(_pagina([])),
+  };
+});
+
+Future<void> _entrar(WidgetTester tester, String password) async {
+  await tester.enterText(find.byType(TextField).at(0), 'u');
+  await tester.enterText(find.byType(TextField).at(1), password);
+  await tester.tap(find.text('Entrar'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('login fallido muestra el error', (tester) async {
     await tester.pumpWidget(
       TallerApp(
-        api: ApiClient(httpClient: mock, baseUrl: 'http://api'),
+        api: ApiClient(httpClient: _api('gerente'), baseUrl: 'http://api'),
       ),
     );
-    await tester.pumpAndSettle();
+    await _entrar(tester, 'mala');
+    expect(find.text('Usuario o contraseña incorrectos'), findsOneWidget);
+  });
 
-    expect(find.text('Talleres Pérez SL'), findsOneWidget);
-    expect(find.text('1 resultado(s)'), findsOneWidget);
+  testWidgets('recepción ve los vehículos en el taller', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TallerApp(
+        api: ApiClient(httpClient: _api('recepcion'), baseUrl: 'http://api'),
+      ),
+    );
+    await _entrar(tester, 'buena');
+    expect(find.text('1234BCD · Seat León'), findsOneWidget);
+    expect(find.text('Facturas'), findsOneWidget);
+  });
+
+  testWidgets('el mecánico solo ve sus trabajos', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TallerApp(
+        api: ApiClient(httpClient: _api('mecanico'), baseUrl: 'http://api'),
+      ),
+    );
+    await _entrar(tester, 'buena');
+    expect(find.text('Mis trabajos'), findsOneWidget);
+    expect(find.text('Recepción'), findsNothing);
+    expect(find.text('Facturas'), findsNothing);
   });
 }

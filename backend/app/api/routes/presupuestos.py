@@ -65,6 +65,7 @@ def listar(
     estado: EstadoPresupuesto | None = None,
     matricula: str | None = None,
     cliente_id: int | None = None,
+    recepcion_id: int | None = None,
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -76,6 +77,8 @@ def listar(
         stmt = stmt.where(Presupuesto.matricula.ilike(f"%{normalizar_matricula(matricula)}%"))
     if cliente_id is not None:
         stmt = stmt.where(Presupuesto.cliente_id == cliente_id)
+    if recepcion_id is not None:
+        stmt = stmt.where(Presupuesto.recepcion_id == recepcion_id)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     items = db.scalars(stmt.order_by(Presupuesto.id.desc()).limit(limit).offset(offset)).all()
     return Page(items=items, total=total or 0, limit=limit, offset=offset)

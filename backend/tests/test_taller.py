@@ -155,6 +155,11 @@ def test_ciclo_completo(client):
 
     rec = client.get(f"{API}/recepciones/{rec['id']}").json()
     assert rec["estado"] == "cerrada"
+    assert client.get(f"{API}/ordenes", params={"recepcion_id": rec["id"]}).json()["total"] == 1
+    assert client.get(f"{API}/ordenes", params={"empleado_id": pepe_id}).json()["total"] == 1
+    assert client.get(f"{API}/ordenes", params={"estado": ["en_curso", "entregada"]}).json()["total"] == 1
+    assert client.get(f"{API}/presupuestos", params={"recepcion_id": rec["id"]}).json()["total"] == 2
+    assert mec.get(f"{API}/ordenes").json()["items"][0]["total"] is None
 
     hist = client.get(f"{API}/vehiculos/{veh['id']}/historial").json()
     assert [t["nombre"] for t in hist["titulares"]] == ["Ana García"]

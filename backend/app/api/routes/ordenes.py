@@ -110,6 +110,7 @@ def listar(
     estado: list[EstadoOrden] | None = Query(None),
     matricula: str | None = None,
     cliente_id: int | None = None,
+    recepcion_id: int | None = None,
     empleado_id: int | None = Query(None, description="Órdenes con tareas asignadas a este empleado"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -123,6 +124,8 @@ def listar(
         stmt = stmt.where(OrdenReparacion.matricula.ilike(f"%{normalizar_matricula(matricula)}%"))
     if cliente_id is not None:
         stmt = stmt.where(OrdenReparacion.cliente_id == cliente_id)
+    if recepcion_id is not None:
+        stmt = stmt.where(OrdenReparacion.recepcion_id == recepcion_id)
     if empleado_id is not None:
         stmt = stmt.where(
             OrdenReparacion.id.in_(select(TareaOrden.orden_id).where(TareaOrden.empleado_id == empleado_id))
