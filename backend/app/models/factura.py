@@ -54,6 +54,15 @@ class Factura(TimestampMixin, Base):
 
     # 'app' = emitida en la nueva aplicación; 'legacy' = migrada desde Access
     origen: Mapped[str] = mapped_column(String(10), server_default="app")
+    tipo: Mapped[str] = mapped_column(String(20), server_default="ordinaria")
+    estado: Mapped[str] = mapped_column(String(20), server_default="emitida")
+    factura_rectificada_id: Mapped[int | None] = mapped_column(
+        ForeignKey("facturas.id", ondelete="RESTRICT")
+    )
+    motivo_rectificacion: Mapped[str | None] = mapped_column(String(250))
+    orden_reparacion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ordenes_reparacion.id", ondelete="RESTRICT"), index=True
+    )
 
     cliente: Mapped["Cliente | None"] = relationship(back_populates="facturas")
     vehiculo: Mapped["Vehiculo | None"] = relationship()
@@ -77,6 +86,8 @@ class LineaFactura(Base):
     cantidad: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     precio_unitario: Mapped[Decimal] = mapped_column(Numeric(12, 4))
     tipo_iva: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="21")
+    tipo_linea: Mapped[str] = mapped_column(String(20), server_default="otros")
+    descuento: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
     importe: Mapped[Decimal] = mapped_column(Numeric(12, 2))
 
     factura: Mapped["Factura"] = relationship(back_populates="lineas")

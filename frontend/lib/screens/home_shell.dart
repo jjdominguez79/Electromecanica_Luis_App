@@ -1,15 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../models/taller.dart';
 import 'clientes_screen.dart';
 import 'facturas_screen.dart';
+import 'recepciones_screen.dart';
+import 'taller_screen.dart';
 import 'vehiculos_screen.dart';
 
-/// Estructura principal: menú lateral con las secciones de la aplicación.
+class _Seccion {
+  const _Seccion(this.icono, this.titulo, this.pantalla);
+
+  final IconData icono;
+  final String titulo;
+  final Widget pantalla;
+}
+
+/// Estructura principal: menú lateral con las secciones que permite el rol.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.api});
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.usuario,
+    required this.alSalir,
+  });
 
   final ApiClient api;
+  final Usuario usuario;
+  final VoidCallback alSalir;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -18,38 +36,58 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _seccion = 0;
 
+  List<_Seccion> get _secciones {
+    final api = widget.api;
+    final u = widget.usuario;
+    return [
+      if (!u.esMecanico)
+        _Seccion(Icons.login, 'Recepción', RecepcionesScreen(api: api)),
+      _Seccion(
+        Icons.build,
+        u.esMecanico ? 'Mis trabajos' : 'Taller',
+        TallerScreen(api: api, usuario: u),
+      ),
+      if (!u.esMecanico) ...[
+        _Seccion(Icons.people, 'Clientes', ClientesScreen(api: api)),
+        _Seccion(Icons.directions_car, 'Vehículos', VehiculosScreen(api: api)),
+      ],
+      if (u.esOficina)
+        _Seccion(Icons.receipt_long, 'Facturas', FacturasScreen(api: api)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pantallas = [
-      ClientesScreen(api: widget.api),
-      VehiculosScreen(api: widget.api),
-      FacturasScreen(api: widget.api),
-    ];
+    final secciones = _secciones;
+    final actual = _seccion.clamp(0, secciones.length - 1);
     return Scaffold(
-      appBar: AppBar(title: const Text('Electromecánica Luis')),
+      appBar: AppBar(
+        title: const Text('Electromecánica Luis'),
+        actions: [
+          Center(child: Text(widget.usuario.nombre)),
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout),
+            onPressed: widget.alSalir,
+          ),
+        ],
+      ),
       body: Row(
         children: [
           NavigationRail(
-            selectedIndex: _seccion,
+            selectedIndex: actual,
             onDestinationSelected: (i) => setState(() => _seccion = i),
             labelType: NavigationRailLabelType.all,
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.people),
-                label: Text('Clientes'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.directions_car),
-                label: Text('Vehículos'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.receipt_long),
-                label: Text('Facturas'),
-              ),
+            destinations: [
+              for (final s in secciones)
+                NavigationRailDestination(
+                  icon: Icon(s.icono),
+                  label: Text(s.titulo),
+                ),
             ],
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: pantallas[_seccion]),
+          Expanded(child: secciones[actual].pantalla),
         ],
       ),
     );

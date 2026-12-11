@@ -4,13 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.api.deps import oficina
 from app.db.session import get_db
 from app.models import Factura
 from app.schemas.common import Page
 from app.schemas.factura import FacturaRead, FacturaResumen
 from app.schemas.vehiculo import normalizar_matricula
 
-router = APIRouter(prefix="/facturas", tags=["facturas"])
+router = APIRouter(prefix="/facturas", tags=["facturas"], dependencies=[Depends(oficina)])
 
 
 @router.get("", response_model=Page[FacturaResumen])

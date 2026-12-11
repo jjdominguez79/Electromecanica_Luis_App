@@ -41,3 +41,8 @@ Thumbs.db
 # --- Nueva aplicación ---
 .env
 .pytest_cache/
+
+# Copias de seguridad e informes de migración
+backend/backups/
+backups/
+backend/informes/

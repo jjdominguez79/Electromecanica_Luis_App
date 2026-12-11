@@ -1,19 +1,25 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import Cliente, Vehiculo
+from app.api.deps import usuario_actual
+from app.models import Cliente, Factura, OrdenReparacion, Recepcion, Vehiculo
 from app.schemas.common import Page
+from app.services.taller import cambiar_titular
 from app.schemas.vehiculo import (
+    HistorialVehiculo,
+    TitularRead,
     VehiculoCreate,
     VehiculoRead,
     VehiculoUpdate,
     normalizar_matricula,
 )
 
-router = APIRouter(prefix="/vehiculos", tags=["vehiculos"])
+router = APIRouter(prefix="/vehiculos", tags=["vehiculos"], dependencies=[Depends(usuario_actual)])
 
 
 def _get_or_404(db: Session, vehiculo_id: int) -> Vehiculo:
@@ -57,9 +63,12 @@ def listar_vehiculos(
 @router.post("", response_model=VehiculoRead, status_code=status.HTTP_201_CREATED)
 def crear_vehiculo(datos: VehiculoCreate, db: Session = Depends(get_db)):
     _check_cliente(db, datos.cliente_id)
-    vehiculo = Vehiculo(**datos.model_dump())
+    vehiculo = Vehiculo(**datos.model_dump(exclude={"cliente_id"}))
     db.add(vehiculo)
     _commit(db)
+    if datos.cliente_id is not None:
+        cambiar_titular(db, vehiculo, datos.cliente_id, date.today())
+        db.commit()
     db.refresh(vehiculo)
     return vehiculo
 
@@ -75,8 +84,38 @@ def actualizar_vehiculo(vehiculo_id: int, datos: VehiculoUpdate, db: Session = D
     cambios = datos.model_dump(exclude_unset=True)
     if "cliente_id" in cambios:
         _check_cliente(db, cambios["cliente_id"])
+        cambiar_titular(db, vehiculo, cambios.pop("cliente_id"), date.today())
     for campo, valor in cambios.items():
         setattr(vehiculo, campo, valor)
     _commit(db)
     db.refresh(vehiculo)
     return vehiculo
+
+
+@router.get("/{vehiculo_id}/historial", response_model=HistorialVehiculo)
+def historial(vehiculo_id: int, db: Session = Depends(get_db)):
+    """Ficha completa: titulares, kilómetros, recepciones, órdenes y facturas
+    (incluidas las migradas de la aplicación anterior, enlazadas por matrícula)."""
+    vehiculo = _get_or_404(db, vehiculo_id)
+    facturas = db.scalars(
+        select(Factura)
+        .where((Factura.vehiculo_id == vehiculo.id) | (Factura.matricula == vehiculo.matricula))
+        .order_by(Factura.fecha.desc())
+    ).all()
+    return HistorialVehiculo(
+        vehiculo=vehiculo,
+        titulares=[
+            TitularRead(cliente_id=t.cliente_id, nombre=t.cliente.nombre, desde=t.desde, hasta=t.hasta)
+            for t in vehiculo.titulares
+        ],
+        lecturas_km=sorted(vehiculo.lecturas_km, key=lambda l: (l.fecha, l.id), reverse=True),
+        recepciones=db.scalars(
+            select(Recepcion).where(Recepcion.vehiculo_id == vehiculo.id).order_by(Recepcion.id.desc())
+        ).all(),
+        ordenes=db.scalars(
+            select(OrdenReparacion)
+            .where(OrdenReparacion.vehiculo_id == vehiculo.id)
+            .order_by(OrdenReparacion.id.desc())
+        ).all(),
+        facturas=facturas,
+    )

@@ -1,0 +1,113 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    true,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+from app.models.mixins import TimestampMixin
+
+
+class Usuario(TimestampMixin, Base):
+    __tablename__ = "usuarios"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    nombre: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    rol: Mapped[str] = mapped_column(String(20))
+    activo: Mapped[bool] = mapped_column(Boolean, server_default=true())
+
+    empleado: Mapped["Empleado | None"] = relationship(back_populates="usuario")
+
+
+class Empleado(TimestampMixin, Base):
+    """Personal del taller. Un mecánico puede no tener usuario de la aplicación."""
+
+    __tablename__ = "empleados"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(120))
+    categoria: Mapped[str | None] = mapped_column(String(60))  # oficial 1ª, electricista...
+    coste_hora: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    activo: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="SET NULL"), unique=True
+    )
+
+    usuario: Mapped["Usuario | None"] = relationship(back_populates="empleado")
+
+
+class ConfiguracionTaller(TimestampMixin, Base):
+    """Datos del taller que aparecen en los documentos. Una sola fila (id = 1)."""
+
+    __tablename__ = "configuracion_taller"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    razon_social: Mapped[str] = mapped_column(String(200), server_default="")
+    nombre_comercial: Mapped[str | None] = mapped_column(String(200))
+    nif: Mapped[str] = mapped_column(String(20), server_default="")
+    direccion: Mapped[str | None] = mapped_column(String(250))
+    codigo_postal: Mapped[str | None] = mapped_column(String(10))
+    poblacion: Mapped[str | None] = mapped_column(String(100))
+    provincia: Mapped[str | None] = mapped_column(String(100))
+    telefono: Mapped[str | None] = mapped_column(String(30))
+    email: Mapped[str | None] = mapped_column(String(150))
+    # Nº de registro de establecimientos industriales / especialidades del taller
+    registro_industrial: Mapped[str | None] = mapped_column(String(60))
+    especialidades: Mapped[str | None] = mapped_column(String(200))
+    precio_hora: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default="45")
+    tipo_iva: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="21")
+    validez_presupuesto_dias: Mapped[int] = mapped_column(SmallInteger, server_default="12")
+    garantia_meses: Mapped[int] = mapped_column(SmallInteger, server_default="3")
+    garantia_km: Mapped[int] = mapped_column(Integer, server_default="2000")
+    texto_rgpd: Mapped[str | None] = mapped_column(Text)
+    pie_documentos: Mapped[str | None] = mapped_column(Text)
+
+
+class Serie(Base):
+    """Contador de numeración por tipo de documento, código de serie y ejercicio.
+
+    Las facturas exigen numeración correlativa por serie (RD 1619/2012, art. 6);
+    resguardos, presupuestos y órdenes usan el mismo mecanismo.
+    """
+
+    __tablename__ = "series"
+    __table_args__ = (
+        UniqueConstraint("tipo_documento", "codigo", "ejercicio", name="uq_series_tipo_codigo_ejercicio"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tipo_documento: Mapped[str] = mapped_column(String(30))
+    codigo: Mapped[str] = mapped_column(String(10))
+    ejercicio: Mapped[int] = mapped_column(SmallInteger)
+    ultimo_numero: Mapped[int] = mapped_column(Integer, server_default="0")
+    descripcion: Mapped[str | None] = mapped_column(String(100))
+
+
+class Auditoria(Base):
+    """Registro de quién hizo qué y cuándo sobre los documentos."""
+
+    __tablename__ = "auditoria"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    entidad: Mapped[str] = mapped_column(String(40))
+    entidad_id: Mapped[int] = mapped_column(Integer)
+    accion: Mapped[str] = mapped_column(String(40))
+    datos: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

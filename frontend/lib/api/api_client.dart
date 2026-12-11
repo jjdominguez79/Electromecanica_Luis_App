@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -6,6 +7,7 @@ import '../config.dart';
 import '../models/cliente.dart';
 import '../models/factura.dart';
 import '../models/pagina.dart';
+import '../models/taller.dart';
 import '../models/vehiculo.dart';
 
 class ApiException implements Exception {
@@ -27,6 +29,17 @@ class ApiClient {
   final http.Client _http;
   final String _baseUrl;
 
+  /// Token de sesión (JWT). Se fija al iniciar sesión.
+  String? token;
+
+  /// Se llama cuando la API responde 401 (sesión caducada).
+  void Function()? alCaducarSesion;
+
+  Map<String, String> get _cabeceras => {
+    'Content-Type': 'application/json',
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
+
   Uri _uri(String path, [Map<String, Object?> query = const {}]) {
     final params = <String, String>{
       for (final e in query.entries)
@@ -37,24 +50,76 @@ class ApiClient {
         .replace(queryParameters: params.isEmpty ? null : params);
   }
 
-  Map<String, dynamic> _decode(http.Response r) {
-    final body = r.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  dynamic _decodeAny(http.Response r) {
+    final body = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
     if (r.statusCode >= 400) {
-      final detail = body['detail'];
-      throw ApiException(
-        r.statusCode,
-        detail is String ? detail : 'Error ${r.statusCode} en la API',
-      );
+      if (r.statusCode == 401 && token != null) alCaducarSesion?.call();
+      final detail = body is Map ? body['detail'] : null;
+      throw ApiException(r.statusCode, switch (detail) {
+        final String texto => texto,
+        // Errores de validación de FastAPI: lista de {loc, msg}
+        final List errores when errores.isNotEmpty =>
+          'Datos no válidos: ${errores.map((e) => e is Map ? '${(e['loc'] as List?)?.last ?? ''} ${e['msg'] ?? ''}'.trim() : '$e').join('; ')}',
+        _ => 'Error ${r.statusCode} en la API',
+      });
     }
     return body;
   }
 
+  Map<String, dynamic> _decode(http.Response r) =>
+      (_decodeAny(r) as Map<String, dynamic>?) ?? <String, dynamic>{};
+
   Future<Map<String, dynamic>> _get(
     String path, [
     Map<String, Object?> q = const {},
-  ]) async => _decode(await _http.get(_uri(path, q)));
+  ]) async => _decode(await _http.get(_uri(path, q), headers: _cabeceras));
+
+  Future<List<dynamic>> _getList(String path) async =>
+      _decodeAny(await _http.get(_uri(path), headers: _cabeceras)) as List;
+
+  Future<Map<String, dynamic>> _post(String path, [Object? body]) async =>
+      _decode(
+        await _http.post(
+          _uri(path),
+          headers: _cabeceras,
+          body: body == null ? null : jsonEncode(body),
+        ),
+      );
+
+  Future<Map<String, dynamic>> _patch(String path, Object body) async =>
+      _decode(
+        await _http.patch(
+          _uri(path),
+          headers: _cabeceras,
+          body: jsonEncode(body),
+        ),
+      );
+
+  // ---- Sesión ----
+  Future<Usuario> login(String usuario, String password) async {
+    final r = await _http.post(
+      _uri('/auth/login'),
+      body: {'username': usuario, 'password': password},
+    );
+    token = _decode(r)['access_token'] as String;
+    return yo();
+  }
+
+  Future<Usuario> yo() async => Usuario.fromJson(await _get('/auth/me'));
+
+  void cerrarSesion() => token = null;
+
+  Future<List<Empleado>> empleados() async => [
+    for (final e in await _getList('/empleados'))
+      Empleado.fromJson(e as Map<String, dynamic>),
+  ];
+
+  /// Descarga un documento PDF (resguardo, presupuesto, orden).
+  Future<Uint8List> pdf(String path) async {
+    final r = await _http.get(_uri(path), headers: _cabeceras);
+    if (r.statusCode >= 400) _decodeAny(r);
+    return r.bodyBytes;
+  }
 
   // ---- Clientes ----
   Future<Pagina<Cliente>> clientes({
@@ -71,12 +136,7 @@ class ApiClient {
   }
 
   Future<Cliente> crearCliente(ClienteNuevo datos) async {
-    final r = await _http.post(
-      _uri('/clientes'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(datos.toJson()),
-    );
-    return Cliente.fromJson(_decode(r));
+    return Cliente.fromJson(await _post('/clientes', datos.toJson()));
   }
 
   // ---- Vehículos ----
@@ -90,6 +150,165 @@ class ApiClient {
     });
     return Pagina.fromJson(json, Vehiculo.fromJson);
   }
+
+  Future<Vehiculo> crearVehiculo(Map<String, dynamic> datos) async =>
+      Vehiculo.fromJson(await _post('/vehiculos', datos));
+
+  // ---- Recepciones ----
+  Future<Pagina<Recepcion>> recepciones({
+    String? estado,
+    String? matricula,
+  }) async => Pagina.fromJson(
+    await _get('/recepciones', {'estado': estado, 'matricula': matricula}),
+    Recepcion.new,
+  );
+
+  Future<Recepcion> recepcion(int id) async =>
+      Recepcion(await _get('/recepciones/$id'));
+
+  Future<Recepcion> crearRecepcion(Map<String, dynamic> datos) async =>
+      Recepcion(await _post('/recepciones', datos));
+
+  Future<Recepcion> accionRecepcion(int id, String accion) async =>
+      Recepcion(await _post('/recepciones/$id/$accion'));
+
+  // ---- Presupuestos ----
+  Future<Pagina<Presupuesto>> presupuestos({
+    String? estado,
+    String? matricula,
+    int? clienteId,
+    int? recepcionId,
+  }) async => Pagina.fromJson(
+    await _get('/presupuestos', {
+      'estado': estado,
+      'matricula': matricula,
+      'cliente_id': clienteId,
+      'recepcion_id': recepcionId,
+    }),
+    Presupuesto.new,
+  );
+
+  Future<Presupuesto> presupuesto(int id) async =>
+      Presupuesto(await _get('/presupuestos/$id'));
+
+  Future<Presupuesto> crearPresupuesto({
+    required int recepcionId,
+    required List<LineaNueva> lineas,
+    String? observaciones,
+  }) async => Presupuesto(
+    await _post('/presupuestos', {
+      'recepcion_id': recepcionId,
+      'observaciones': observaciones,
+      'lineas': [for (final l in lineas) l.toJson()],
+    }),
+  );
+
+  Future<Presupuesto> actualizarPresupuesto(
+    int id, {
+    List<LineaNueva>? lineas,
+    String? observaciones,
+  }) async => Presupuesto(
+    await _patch('/presupuestos/$id', {
+      'observaciones': ?observaciones,
+      if (lineas != null) 'lineas': [for (final l in lineas) l.toJson()],
+    }),
+  );
+
+  Future<Presupuesto> enviarPresupuesto(int id, String canal) async =>
+      Presupuesto(await _post('/presupuestos/$id/enviar', {'canal': canal}));
+
+  Future<Presupuesto> accionPresupuesto(int id, String accion) async =>
+      Presupuesto(await _post('/presupuestos/$id/$accion'));
+
+  // ---- Órdenes de reparación ----
+  Future<Pagina<Orden>> ordenes({
+    List<String> estados = const [],
+    String? matricula,
+    int? empleadoId,
+    int? recepcionId,
+  }) async {
+    final uri = _uri('/ordenes', {
+      'matricula': matricula,
+      'empleado_id': empleadoId,
+      'recepcion_id': recepcionId,
+    });
+    final q = [
+      if (uri.query.isNotEmpty) uri.query,
+      for (final e in estados) 'estado=$e',
+    ].join('&');
+    final r = await _http.get(uri.replace(query: q), headers: _cabeceras);
+    return Pagina.fromJson(_decode(r), Orden.new);
+  }
+
+  Future<Orden> orden(int id) async => Orden(await _get('/ordenes/$id'));
+
+  Future<Orden> crearOrden({
+    required int recepcionId,
+    int? presupuestoId,
+  }) async => Orden(
+    await _post('/ordenes', {
+      'recepcion_id': recepcionId,
+      'presupuesto_id': ?presupuestoId,
+    }),
+  );
+
+  Future<Orden> actualizarOrden(int id, Map<String, dynamic> datos) async =>
+      Orden(await _patch('/ordenes/$id', datos));
+
+  Future<Orden> cambiarEstadoOrden(int id, String estado) async =>
+      Orden(await _post('/ordenes/$id/estado', {'estado': estado}));
+
+  Future<Orden> avisoRecogida(int id) async =>
+      Orden(await _post('/ordenes/$id/aviso-recogida'));
+
+  Future<Orden> entregarOrden(
+    int id, {
+    int? kmSalida,
+    required bool piezas,
+  }) async => Orden(
+    await _post('/ordenes/$id/entregar', {
+      'km_salida': kmSalida,
+      'piezas_entregadas': piezas,
+    }),
+  );
+
+  Future<Orden> anadirLineas(int id, List<LineaNueva> lineas) async => Orden(
+    _decode(
+      await _http.post(
+        _uri('/ordenes/$id/lineas'),
+        headers: _cabeceras,
+        body: jsonEncode([for (final l in lineas) l.toJson()]),
+      ),
+    ),
+  );
+
+  Future<Presupuesto> crearAmpliacion(
+    int ordenId, {
+    required String averia,
+    required List<LineaNueva> lineas,
+  }) async => Presupuesto(
+    await _post('/ordenes/$ordenId/ampliaciones', {
+      'observaciones': averia,
+      'lineas': [for (final l in lineas) l.toJson()],
+    }),
+  );
+
+  Future<void> actualizarTarea(
+    int ordenId,
+    int tareaId,
+    Map<String, dynamic> datos,
+  ) => _patch('/ordenes/$ordenId/tareas/$tareaId', datos);
+
+  Future<void> crearTarea(int ordenId, Map<String, dynamic> datos) =>
+      _post('/ordenes/$ordenId/tareas', datos);
+
+  Future<void> ficharInicio(int ordenId, int tareaId) => _post(
+    '/ordenes/$ordenId/tareas/$tareaId/partes',
+    {'inicio': DateTime.now().toUtc().toIso8601String()},
+  );
+
+  Future<void> ficharFin(int ordenId, int tareaId, int parteId) =>
+      _post('/ordenes/$ordenId/tareas/$tareaId/partes/$parteId/cerrar');
 
   // ---- Facturas ----
   Future<Pagina<FacturaResumen>> facturas({
