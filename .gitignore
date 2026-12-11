@@ -38,3 +38,6 @@ Thumbs.db
 
 # --- Imágenes de recursos (solo si no deseas subirlas) ---
 # logo.jpg
+# --- Nueva aplicación ---
+.env
+.pytest_cache/
