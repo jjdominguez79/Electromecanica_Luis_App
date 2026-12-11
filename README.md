@@ -1,3 +1,13 @@
+> **Nueva aplicación en desarrollo.** Este repositorio contiene también la nueva aplicación
+> integral del taller, que sustituirá a esta herramienta de consulta:
+>
+> - [`backend/`](backend/README.md): API en FastAPI + PostgreSQL (SQLAlchemy y Alembic).
+> - [`frontend/`](frontend/README.md): aplicación Flutter (Windows, web y Android).
+> - `docker-compose.yml`: levanta PostgreSQL y la API con `docker compose up -d`.
+>
+> La app de consulta de Access sigue en la raíz para no romper la actualización automática
+> de los equipos donde ya está instalada.
+
 # ⚙️ Electromecánica Luis – Gestor de Facturas, Clientes y Trabajos
 
 Aplicación de escritorio desarrollada en **Python** con **Tkinter + ttkbootstrap**, diseñada para talleres de electromecánica que utilizan bases de datos **Microsoft Access**.
