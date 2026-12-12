@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/cliente.dart';
 import '../models/factura.dart';
+import '../models/importacion.dart';
 import '../models/pagina.dart';
 import '../models/taller.dart';
 import '../models/vehiculo.dart';
@@ -330,4 +331,60 @@ class ApiClient {
 
   Future<Factura> factura(int id) async =>
       Factura.fromJson(await _get('/facturas/$id'));
+
+  // ---- Importación de datos ----
+  Future<List<EntidadDestino>> entidadesImportacion() async => [
+    for (final e in await _getList('/importacion/entidades'))
+      EntidadDestino.fromJson(e as Map<String, dynamic>),
+  ];
+
+  /// Sube un fichero de base de datos (.mdb, .accdb, .sqlite, .db, .csv o .zip).
+  Future<OrigenImportacion> abrirOrigenFichero(
+    String nombre,
+    Uint8List bytes,
+  ) async {
+    final peticion =
+        http.MultipartRequest('POST', _uri('/importacion/origenes/fichero'))
+          ..headers.addAll({
+            if (token != null) 'Authorization': 'Bearer $token',
+          })
+          ..files.add(
+            http.MultipartFile.fromBytes('archivo', bytes, filename: nombre),
+          );
+    final r = await http.Response.fromStream(await _http.send(peticion));
+    return OrigenImportacion.fromJson(_decode(r));
+  }
+
+  /// Conecta con otra base de datos por su dirección (solo lectura).
+  Future<OrigenImportacion> abrirOrigenUrl(String url) async =>
+      OrigenImportacion.fromJson(
+        await _post('/importacion/origenes/url', {'url': url}),
+      );
+
+  Future<Map<String, dynamic>> muestraTabla(String origenId, String tabla) =>
+      _get(
+        '/importacion/origenes/$origenId/tablas/${Uri.encodeComponent(tabla)}',
+        {'limite': 20},
+      );
+
+  Future<ResultadoImportacion> importar(
+    String origenId, {
+    required Map<String, dynamic> mapeo,
+    required String serie,
+    required bool simular,
+  }) async => ResultadoImportacion.fromJson(
+    await _post('/importacion/origenes/$origenId/importar', {
+      'mapeo': mapeo,
+      'serie': serie,
+      'simular': simular,
+    }),
+  );
+
+  Future<void> cerrarOrigen(String origenId) async {
+    final r = await _http.delete(
+      _uri('/importacion/origenes/$origenId'),
+      headers: _cabeceras,
+    );
+    if (r.statusCode >= 400 && r.statusCode != 404) _decodeAny(r);
+  }
 }

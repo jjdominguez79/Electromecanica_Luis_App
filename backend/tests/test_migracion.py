@@ -68,7 +68,7 @@ def test_migracion_repetible_y_cuadre(tmp_path, db):
 
     f1003 = db.scalar(select(Factura).where(Factura.numero == 1003))
     assert f1003.cuota_iva == Decimal("42.00")  # IVA1 = 21 interpretado como porcentaje
-    assert informe.contadores["IVA1 interpretado como 21 %"] == 1
+    assert informe.contadores["IVA interpretado como 21 %"] == 1
 
     tipos = {i[0] for i in informe.incidencias}
     assert "NIF no válido" in tipos  # B12345678

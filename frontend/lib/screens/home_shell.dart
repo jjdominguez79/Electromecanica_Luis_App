@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../models/taller.dart';
 import 'clientes_screen.dart';
 import 'facturas_screen.dart';
+import 'importacion_screen.dart';
 import 'recepciones_screen.dart';
 import 'taller_screen.dart';
 import 'vehiculos_screen.dart';
@@ -53,6 +54,12 @@ class _HomeShellState extends State<HomeShell> {
       ],
       if (u.esOficina)
         _Seccion(Icons.receipt_long, 'Facturas', FacturasScreen(api: api)),
+      if (u.esGerente)
+        _Seccion(
+          Icons.drive_folder_upload,
+          'Importar datos',
+          ImportacionScreen(api: api),
+        ),
     ];
   }
 

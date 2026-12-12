@@ -5,6 +5,7 @@ from app.api.routes import (
     clientes,
     facturas,
     health,
+    importacion,
     ordenes,
     presupuestos,
     recepciones,
@@ -32,5 +33,6 @@ for router in (
     presupuestos.router,
     ordenes.router,
     facturas.router,
+    importacion.router,
 ):
     app.include_router(router, prefix="/api/v1")
