@@ -1,9 +1,13 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    caja,
     clientes,
     facturas,
+    festivos,
     health,
     importacion,
     ordenes,
@@ -11,10 +15,25 @@ from app.api.routes import (
     recepciones,
     sistema,
     vehiculos,
+    verifactu,
 )
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.verifactu.servicio import Trabajador
 
-app = FastAPI(title=settings.app_name, version="0.2.0")
+
+@asynccontextmanager
+async def ciclo_de_vida(_: FastAPI):
+    trabajador = None
+    if settings.verifactu_envio_automatico:
+        trabajador = Trabajador(SessionLocal)
+        trabajador.iniciar()
+    yield
+    if trabajador:
+        trabajador.parar()
+
+
+app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=ciclo_de_vida)
 
 app.add_middleware(
     CORSMiddleware,
@@ -33,6 +52,10 @@ for router in (
     presupuestos.router,
     ordenes.router,
     facturas.router,
+    facturas.router_cobros,
+    caja.router,
+    verifactu.router,
+    festivos.router,
     importacion.router,
 ):
     app.include_router(router, prefix="/api/v1")

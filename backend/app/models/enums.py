@@ -85,7 +85,63 @@ class TipoFactura(StrEnum):
 class EstadoFactura(StrEnum):
     BORRADOR = "borrador"
     EMITIDA = "emitida"
-    ANULADA = "anulada"  # anulada mediante rectificativa; nunca se borra
+    RECTIFICADA = "rectificada"  # tiene rectificativas parciales
+    ANULADA = "anulada"  # anulada mediante rectificativa por el total; nunca se borra
+
+
+class CausaRectificacion(StrEnum):
+    """Tipo de factura rectificativa de Verifactu (L2 de SuministroInformacion.xsd)."""
+
+    R1 = "R1"  # error fundado en derecho y art. 80 Uno, Dos y Seis LIVA
+    R2 = "R2"  # art. 80 Tres LIVA (concurso del destinatario)
+    R3 = "R3"  # art. 80 Cuatro LIVA (créditos incobrables)
+    R4 = "R4"  # resto de causas
+    R5 = "R5"  # rectificativa de factura simplificada
+
+
+class EstadoCobro(StrEnum):
+    PENDIENTE = "pendiente"
+    PARCIAL = "parcial"
+    COBRADA = "cobrada"
+    NO_APLICA = "no_aplica"  # facturas históricas importadas
+
+
+class MedioPago(StrEnum):
+    EFECTIVO = "efectivo"
+    TARJETA = "tarjeta"
+    TRANSFERENCIA = "transferencia"
+    BIZUM = "bizum"
+    DOMICILIACION = "domiciliacion"
+    COMPENSACION = "compensacion"  # cruce con una rectificativa
+
+
+class TipoMovimientoCaja(StrEnum):
+    COBRO = "cobro"
+    ANULACION_COBRO = "anulacion_cobro"
+    ENTRADA = "entrada"
+    SALIDA = "salida"
+    RETIRADA = "retirada"  # ingreso en banco
+
+
+class AmbitoFestivo(StrEnum):
+    NACIONAL = "nacional"
+    AUTONOMICO = "autonomico"
+    LOCAL = "local"
+
+
+class EntornoVerifactu(StrEnum):
+    PRUEBAS = "pruebas"
+    PRODUCCION = "produccion"
+
+
+class EstadoRegistro(StrEnum):
+    """Estado del registro de facturación ante la AEAT."""
+
+    PENDIENTE = "pendiente"
+    CORRECTO = "correcto"
+    ACEPTADO_CON_ERRORES = "aceptado_con_errores"
+    INCORRECTO = "incorrecto"
+    SUBSANADO = "subsanado"  # rechazado y sustituido por un registro de subsanación
 
 
 class FormaJuridica(StrEnum):

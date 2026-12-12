@@ -4,6 +4,7 @@ Referencias al RD 1457/1986, que regula la actividad de los talleres de
 reparación de vehículos automóviles.
 """
 
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -32,7 +33,7 @@ from app.models.enums import (
     TipoPresupuesto,
 )
 from app.schemas.taller import LineaIn
-from app.services.calendario import a_fecha, dias_habiles_entre, sumar_dias_habiles
+from app.services.calendario import SIN_FESTIVOS, a_fecha, dias_habiles_entre, sumar_dias_habiles
 from app.services.importes import importe_linea, totales
 
 PLAZO_AVERIA_OCULTA = timedelta(hours=48)
@@ -166,12 +167,13 @@ def nuevo_presupuesto(
     vehiculo: Vehiculo,
     hoy: date,
     tipo: TipoPresupuesto,
+    festivos: Collection[date] = SIN_FESTIVOS,
 ) -> Presupuesto:
     p = Presupuesto(
         tipo=tipo.value,
         estado=EstadoPresupuesto.BORRADOR.value,
         fecha=hoy,
-        valido_hasta=sumar_dias_habiles(hoy, conf.validez_presupuesto_dias),
+        valido_hasta=sumar_dias_habiles(hoy, conf.validez_presupuesto_dias, festivos),
         cliente_id=cliente.id,
         vehiculo_id=vehiculo.id,
     )
@@ -268,19 +270,28 @@ def editable(orden: OrdenReparacion) -> None:
         raise conflicto(f"La orden está {orden.estado} y ya no admite cambios")
 
 
-def dias_estancia_cobrables(orden: OrdenReparacion, hoy: date) -> int:
+def dias_estancia_cobrables(
+    orden: OrdenReparacion, hoy: date, festivos: Collection[date] = SIN_FESTIVOS
+) -> int:
     """Art. 15.2: solo se cobra estancia si el cliente no recoge en 3 días hábiles
     desde el aviso, y solo por los días que exceden ese plazo."""
     if orden.fecha_aviso_recogida is None:
         return 0
     fin = a_fecha(orden.fecha_entrega) if orden.fecha_entrega else hoy
-    return max(0, dias_habiles_entre(a_fecha(orden.fecha_aviso_recogida), fin) - DIAS_SIN_ESTANCIA)
+    return max(0, dias_habiles_entre(a_fecha(orden.fecha_aviso_recogida), fin, festivos) - DIAS_SIN_ESTANCIA)
+
+
+def vehiculo_fuera(o: OrdenReparacion) -> bool:
+    """La orden ya no retiene el vehículo: entregada, anulada, o facturada y entregada."""
+    if o.estado == EstadoOrden.FACTURADA:
+        return o.fecha_entrega is not None
+    return o.estado in (EstadoOrden.ENTREGADA, EstadoOrden.ANULADA)
 
 
 def cerrar_recepcion_si_procede(db: Session, recepcion: Recepcion | None) -> None:
     if recepcion is None:
         return
-    pendientes = [o for o in recepcion.ordenes if o.estado not in ESTADOS_CERRADOS]
+    pendientes = [o for o in recepcion.ordenes if not vehiculo_fuera(o)]
     if not pendientes:
         recepcion.estado = EstadoRecepcion.CERRADA.value
         recepcion.fecha_salida = ahora()

@@ -11,6 +11,7 @@ TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://taller:taller@localhost:5432/taller_test"
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["VERIFACTU_ENVIO_AUTOMATICO"] = "false"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -43,7 +44,8 @@ def _limpiar():
             text(
                 "TRUNCATE partes_trabajo, tareas_orden, lineas_orden, lineas_presupuesto, "
                 "ordenes_reparacion, presupuestos, recepciones, lecturas_km, vehiculo_titulares, "
-                "consentimientos, lineas_factura, facturas, vehiculos, clientes, empleados, "
+                "consentimientos, caja_movimientos, cobros, caja_sesiones, verifactu_registros, "
+                "verifactu_envios, festivos, lineas_factura, facturas, vehiculos, clientes, empleados, "
                 "auditoria, usuarios, series RESTART IDENTITY CASCADE"
             )
         )
@@ -52,7 +54,11 @@ def _limpiar():
                 "UPDATE configuracion_taller SET razon_social = '', nif = '', precio_hora = 45, "
                 "tipo_iva = 21, validez_presupuesto_dias = 12, forma_juridica = 'autonomo', "
                 "regimen_iva = 'general', tributacion_renta = 'irpf_directa', verifactu_activo = false, "
-                "comunidad_autonoma = NULL WHERE id = 1"
+                "comunidad_autonoma = NULL, verifactu_fin = NULL, verifactu_entorno = 'pruebas', "
+                "verifactu_certificado = NULL, verifactu_certificado_clave = NULL, "
+                "verifactu_certificado_titular = NULL, verifactu_certificado_nif = NULL, "
+                "verifactu_certificado_caduca = NULL, sif_productor_nombre = NULL, sif_productor_nif = NULL "
+                "WHERE id = 1"
             )
         )
 

@@ -1,6 +1,7 @@
 from app.models.cliente import Cliente, Consentimiento
+from app.models.cobros import Cobro, MovimientoCaja, SesionCaja
 from app.models.factura import Factura, LineaFactura
-from app.models.sistema import Auditoria, ConfiguracionTaller, Empleado, Serie, Usuario
+from app.models.sistema import Auditoria, ConfiguracionTaller, Empleado, Festivo, Serie, Usuario
 from app.models.taller import (
     LineaOrden,
     LineaPresupuesto,
@@ -11,23 +12,30 @@ from app.models.taller import (
     TareaOrden,
 )
 from app.models.vehiculo import LecturaKm, Vehiculo, VehiculoTitular
+from app.models.verifactu import EnvioVerifactu, RegistroFacturacion
 
 __all__ = [
     "Auditoria",
     "Cliente",
+    "Cobro",
     "ConfiguracionTaller",
     "Consentimiento",
     "Empleado",
+    "EnvioVerifactu",
     "Factura",
+    "Festivo",
     "LecturaKm",
     "LineaFactura",
     "LineaOrden",
     "LineaPresupuesto",
+    "MovimientoCaja",
     "OrdenReparacion",
     "ParteTrabajo",
     "Presupuesto",
     "Recepcion",
+    "RegistroFacturacion",
     "Serie",
+    "SesionCaja",
     "TareaOrden",
     "Usuario",
     "Vehiculo",

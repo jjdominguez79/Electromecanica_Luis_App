@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import 'comun.dart';
+import 'festivos_panel.dart';
+import 'verifactu_panel.dart';
 
 const _comunidades = [
   'Andalucía',
@@ -148,7 +150,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
             'regimen_iva',
             'comunidad_autonoma',
             'programa_contable',
-            'verifactu_activo',
           ])
             k: d[k],
         }..removeWhere(
@@ -268,21 +269,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
           _desplegable('regimen_iva', 'Régimen de IVA', _iva),
           _texto('tipo_iva'),
           _desplegable('programa_contable', 'Programa contable', _contables),
-          SizedBox(
-            width: 740,
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Verifactu: enviar los registros de facturación a la AEAT',
-              ),
-              subtitle: const Text(
-                'Desactivado hasta configurar el certificado del titular o de su representante.',
-              ),
-              value: d['verifactu_activo'] == true,
-              onChanged: (v) => _set('verifactu_activo', v),
-            ),
-          ),
         ]),
+        VerifactuPanel(api: widget.api),
         _bloque('Domicilio y contacto', [
           _texto('direccion'),
           _texto('codigo_postal'),
@@ -304,6 +292,11 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
           _texto('pie_documentos'),
           _texto('texto_rgpd'),
         ]),
+        FestivosPanel(
+          key: ValueKey(d['comunidad_autonoma']),
+          api: widget.api,
+          comunidad: d['comunidad_autonoma'] as String?,
+        ),
       ],
     );
   }

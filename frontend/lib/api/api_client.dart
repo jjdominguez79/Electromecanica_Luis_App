@@ -78,6 +78,9 @@ class ApiClient {
   Future<List<dynamic>> _getList(String path) async =>
       _decodeAny(await _http.get(_uri(path), headers: _cabeceras)) as List;
 
+  Future<List<dynamic>> _getListQ(String path, Map<String, Object?> q) async =>
+      _decodeAny(await _http.get(_uri(path, q), headers: _cabeceras)) as List;
+
   Future<Map<String, dynamic>> _post(String path, [Object? body]) async =>
       _decode(
         await _http.post(
@@ -311,11 +314,15 @@ class ApiClient {
   Future<void> ficharFin(int ordenId, int tareaId, int parteId) =>
       _post('/ordenes/$ordenId/tareas/$tareaId/partes/$parteId/cerrar');
 
+  Future<Map<String, dynamic>> _delete(String path) async =>
+      _decode(await _http.delete(_uri(path), headers: _cabeceras));
+
   // ---- Facturas ----
   Future<Pagina<FacturaResumen>> facturas({
     String? cliente,
     String? matricula,
     int? numero,
+    String? cobro,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -323,6 +330,7 @@ class ApiClient {
       'cliente': cliente,
       'matricula': matricula,
       'numero': numero,
+      'cobro': cobro,
       'limit': limit,
       'offset': offset,
     });
@@ -331,6 +339,143 @@ class ApiClient {
 
   Future<Factura> factura(int id) async =>
       Factura.fromJson(await _get('/facturas/$id'));
+
+  /// Emite la factura de una orden terminada o entregada.
+  Future<Factura> facturarOrden(
+    int ordenId, {
+    String tipo = 'ordinaria',
+    String? formaPago,
+  }) async => Factura.fromJson(
+    await _post('/ordenes/$ordenId/facturar', {
+      'tipo': tipo,
+      'forma_pago': ?formaPago,
+    }),
+  );
+
+  /// Rectificativa por diferencias. Sin líneas, anula la factura por el total.
+  Future<Factura> rectificar(
+    int facturaId, {
+    required String motivo,
+    required String causa,
+    List<Map<String, dynamic>>? lineas,
+  }) async => Factura.fromJson(
+    await _post('/facturas/$facturaId/rectificativa', {
+      'motivo': motivo,
+      'causa': causa,
+      'lineas': ?lineas,
+    }),
+  );
+
+  Future<Factura> cobrar(
+    int facturaId, {
+    required String importe,
+    required String medio,
+    String? referencia,
+  }) async => Factura.fromJson(
+    await _post('/facturas/$facturaId/cobros', {
+      'importe': importe,
+      'medio': medio,
+      'referencia': ?referencia,
+    }),
+  );
+
+  Future<void> anularCobro(int cobroId) => _delete('/cobros/$cobroId');
+
+  // ---- Caja ----
+  Future<SesionCaja?> cajaActual() async {
+    final r = _decodeAny(
+      await _http.get(_uri('/caja/actual'), headers: _cabeceras),
+    );
+    return r == null ? null : SesionCaja(r as Map<String, dynamic>);
+  }
+
+  Future<SesionCaja> abrirCaja({String? saldoInicial}) async =>
+      SesionCaja(await _post('/caja/abrir', {'saldo_inicial': ?saldoInicial}));
+
+  Future<SesionCaja> movimientoCaja(
+    String tipo,
+    String concepto,
+    String importe,
+  ) async => SesionCaja(
+    await _post('/caja/movimientos', {
+      'tipo': tipo,
+      'concepto': concepto,
+      'importe': importe,
+    }),
+  );
+
+  Future<SesionCaja> cerrarCaja(String contado, String? observaciones) async =>
+      SesionCaja(
+        await _post('/caja/cerrar', {
+          'saldo_contado': contado,
+          'observaciones': ?observaciones,
+        }),
+      );
+
+  Future<List<SesionCaja>> sesionesCaja() async => [
+    for (final s in await _getList('/caja/sesiones'))
+      SesionCaja(s as Map<String, dynamic>),
+  ];
+
+  // ---- Verifactu ----
+  Future<Map<String, dynamic>> estadoVerifactu() => _get('/verifactu/estado');
+
+  Future<Map<String, dynamic>> enviarVerifactu() => _post('/verifactu/enviar');
+
+  Future<void> subsanarRegistro(int registroId) =>
+      _post('/verifactu/registros/$registroId/subsanar');
+
+  Future<Map<String, dynamic>> subirCertificado(
+    String nombre,
+    Uint8List bytes,
+    String clave,
+  ) async {
+    final peticion =
+        http.MultipartRequest('POST', _uri('/verifactu/certificado'))
+          ..headers.addAll({
+            if (token != null) 'Authorization': 'Bearer $token',
+          })
+          ..fields['clave'] = clave
+          ..files.add(
+            http.MultipartFile.fromBytes('fichero', bytes, filename: nombre),
+          );
+    final r = await http.Response.fromStream(await _http.send(peticion));
+    return _decode(r);
+  }
+
+  Future<Map<String, dynamic>> quitarCertificado() =>
+      _delete('/verifactu/certificado');
+
+  // ---- Festivos ----
+  Future<List<Map<String, dynamic>>> festivos(int anio) async => [
+    for (final f in await _getListQ('/festivos', {'anio': anio}))
+      f as Map<String, dynamic>,
+  ];
+
+  Future<List<Map<String, dynamic>>> calendariosPredefinidos() async => [
+    for (final f in await _getList('/festivos/predefinidos'))
+      f as Map<String, dynamic>,
+  ];
+
+  Future<void> cargarFestivos(String comunidad, int anio) async => _decodeAny(
+    await _http.post(
+      _uri('/festivos/cargar'),
+      headers: _cabeceras,
+      body: jsonEncode({'comunidad': comunidad, 'anio': anio}),
+    ),
+  );
+
+  Future<void> crearFestivo(String fecha, String descripcion, String ambito) =>
+      _post('/festivos', {
+        'fecha': fecha,
+        'descripcion': descripcion,
+        'ambito': ambito,
+      });
+
+  Future<void> borrarFestivo(int id) async {
+    final r = await _http.delete(_uri('/festivos/$id'), headers: _cabeceras);
+    if (r.statusCode >= 400) _decodeAny(r);
+  }
 
   // ---- Importación de datos ----
   Future<List<EntidadDestino>> entidadesImportacion() async => [

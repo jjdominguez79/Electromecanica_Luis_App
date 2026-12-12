@@ -63,6 +63,7 @@ MADRID = ZoneInfo("Europe/Madrid")
 TABLAS_NEGOCIO = (
     "partes_trabajo", "tareas_orden", "lineas_orden", "lineas_presupuesto", "ordenes_reparacion",
     "presupuestos", "recepciones", "lecturas_km", "vehiculo_titulares", "consentimientos",
+    "caja_movimientos", "cobros", "caja_sesiones", "verifactu_registros", "verifactu_envios",
     "lineas_factura", "facturas", "vehiculos", "clientes", "empleados", "auditoria", "usuarios", "series",
 )
 
@@ -437,6 +438,11 @@ def base_vacia(db: Session) -> bool:
 
 
 def vaciar(db: Session) -> None:
+    # Con registros ya remitidos a la AEAT real, la base ya no es de ejemplo: no se vacía
+    if db.scalar(text("SELECT count(*) FROM verifactu_registros WHERE entorno = 'produccion'")):
+        raise RuntimeError(
+            "Hay registros Verifactu enviados a producción: esta base tiene facturación real y no se vacía"
+        )
     db.execute(text(f"TRUNCATE {', '.join(TABLAS_NEGOCIO)} RESTART IDENTITY CASCADE"))
 
 

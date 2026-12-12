@@ -66,7 +66,7 @@ def _fecha(v) -> str:
     return v.strftime("%d/%m/%Y")
 
 
-def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str) -> list:
+def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str, qr=None) -> list:
     nombre = conf.nombre_comercial or conf.razon_social or "Taller"
     lineas = [f"<b>{_e(nombre)}</b>"]
     if conf.nombre_comercial and conf.razon_social:
@@ -84,7 +84,10 @@ def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str) -
         lineas.append(f"Especialidades: {_e(conf.especialidades)}")
     izquierda = Paragraph("<br/>".join(lineas), NORMAL)
     derecha = Paragraph(f"<font size=14><b>{titulo}</b></font><br/><br/>Nº <b>{codigo}</b><br/>{fecha}", DER)
-    t = Table([[izquierda, derecha]], colWidths=[105 * mm, 75 * mm])
+    if qr is None:
+        t = Table([[izquierda, derecha]], colWidths=[105 * mm, 75 * mm])
+    else:  # el QR tributario va al principio de la factura, junto a la cabecera
+        t = Table([[izquierda, derecha, qr]], colWidths=[92 * mm, 50 * mm, 38 * mm])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     return [t, Spacer(1, 4 * mm)]
 
@@ -351,3 +354,92 @@ def orden_trabajo(conf: ConfiguracionTaller, orden: OrdenReparacion, con_precios
         h.append(Paragraph(_e(orden.observaciones), NORMAL))
     h += [Spacer(1, 6 * mm), _firmas("Jefe de taller", "Control de calidad / prueba")]
     return _construir(h, f"Orden {orden.codigo}")
+
+
+def _qr(url: str) -> Table:
+    """QR tributario de 35 mm (entre 30 y 40 mm), nivel de corrección M, con el texto
+    «QR tributario:» encima y la leyenda VERI*FACTU debajo (Orden HAC/1177/2024)."""
+    from reportlab.graphics.barcode.qr import QrCodeWidget
+    from reportlab.graphics.shapes import Drawing
+
+    lado = 35 * mm
+    w = QrCodeWidget(url, barLevel="M")
+    x1, y1, x2, y2 = w.getBounds()
+    d = Drawing(lado, lado, transform=[lado / (x2 - x1), 0, 0, lado / (y2 - y1), 0, 0])
+    d.add(w)
+    t = Table([[Paragraph("QR tributario:", PEQ)], [d], [Paragraph("<b>VERI*FACTU</b>", PEQ)]], colWidths=[38 * mm])
+    t.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    return t
+
+
+TITULOS_FACTURA = {"ordinaria": "FACTURA", "simplificada": "FACTURA SIMPLIFICADA", "rectificativa": "FACTURA RECTIFICATIVA"}
+MEDIOS = {
+    "efectivo": "Efectivo", "tarjeta": "Tarjeta", "transferencia": "Transferencia", "bizum": "Bizum",
+    "domiciliacion": "Domiciliación bancaria", "compensacion": "Compensación",
+}
+
+
+def factura(conf: ConfiguracionTaller, f, url_qr: str | None, original=None) -> bytes:
+    """Factura con el contenido del art. 6 (ordinaria), 7 (simplificada) y 15
+    (rectificativa) del RD 1619/2012."""
+    from app.services.importes import desglose_iva
+
+    fechas = f"Fecha: {_fecha(f.fecha)}"
+    if f.fecha_operacion:
+        fechas += f"<br/>Fecha de la operación: {_fecha(f.fecha_operacion)}"
+    h = _cabecera(conf, TITULOS_FACTURA.get(f.tipo, "FACTURA"), f.codigo, fechas, _qr(url_qr) if url_qr else None)
+    destinatario = [
+        f"<b>Cliente:</b> {_e(f.nombre_cliente)}",
+        f"<b>NIF:</b> {_e(f.nif_cliente) or '—'}",
+        f"<b>Domicilio:</b> {_e(f.direccion_cliente) or '—'}",
+    ]
+    vehiculo = [f"<b>Matrícula:</b> {_e(f.matricula) or '—'}"]
+    if f.forma_pago:
+        vehiculo.append(f"<b>Forma de pago:</b> {MEDIOS.get(f.forma_pago, f.forma_pago)}")
+    if f.fecha_vencimiento and f.tipo != "rectificativa":
+        vehiculo.append(f"<b>Vencimiento:</b> {_fecha(f.fecha_vencimiento)}")
+    t = Table(
+        [[Paragraph("<br/>".join(destinatario), NORMAL), Paragraph("<br/>".join(vehiculo), NORMAL)]],
+        colWidths=[110 * mm, 70 * mm],
+    )
+    t.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    h.append(t)
+    if f.tipo == "rectificativa":
+        ref = original.codigo if original else "—"
+        fecha_ref = _fecha(original.fecha) if original else "—"
+        h += [
+            Paragraph("Rectificación", SUB),
+            Paragraph(
+                f"Rectifica la factura <b>{_e(ref)}</b> de {fecha_ref}. Motivo: {_e(f.motivo_rectificacion)}. "
+                "Rectificación por diferencias.",
+                NORMAL,
+            ),
+        ]
+    if f.descripcion_operacion:
+        h += [Spacer(1, 2 * mm), Paragraph(_e(f.descripcion_operacion), NORMAL)]
+    h += [Spacer(1, 3 * mm)]
+    if f.lineas:
+        h.append(_tabla_lineas(f.lineas))
+        desglose = desglose_iva(f.lineas)
+    else:  # facturas históricas importadas sin detalle
+        desglose = [{"tipo_iva": Decimal(0), "base": f.base_imponible, "cuota": f.cuota_iva}]
+    h += [Spacer(1, 2 * mm), _totales(desglose, f.total)]
+    if f.tipo != "rectificativa":
+        h.append(
+            Paragraph(
+                f"Garantía de la reparación: {conf.garantia_meses} meses o "
+                f"{conf.garantia_km:,} km".replace(",", ".")
+                + ", lo que antes se cumpla (RD 1457/1986, art. 16).",
+                PEQ,
+            )
+        )
+    h += _pie(conf)
+    return _construir(h, f"Factura {f.codigo}")

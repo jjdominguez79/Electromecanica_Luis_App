@@ -48,7 +48,12 @@ from app.schemas.taller import (
     TareaUpdate,
 )
 from app.schemas.vehiculo import normalizar_matricula
+from app.schemas.factura import FacturaResumen
+from app.services import calendario
 from app.services import taller as svc
+from app.schemas.factura import FacturaRead, FacturarOrdenIn
+from app.services import facturacion
+from app.services.facturacion import orden_facturas
 from app.services.auditoria import registrar
 from app.services.numeracion import siguiente_numero
 
@@ -70,7 +75,7 @@ def _cargar(db: Session, orden_id: int) -> OrdenReparacion:
     return orden
 
 
-def orden_read(orden: OrdenReparacion, usuario: Usuario) -> OrdenRead:
+def orden_read(orden: OrdenReparacion, usuario: Usuario, festivos=calendario.SIN_FESTIVOS) -> OrdenRead:
     ver_precios = usuario.rol != Rol.MECANICO
     lineas = [LineaRead.model_validate(li) for li in orden.lineas]
     if not ver_precios:
@@ -95,14 +100,15 @@ def orden_read(orden: OrdenReparacion, usuario: Usuario) -> OrdenRead:
         lineas=lineas,
         tareas=[TareaRead.model_validate(t) for t in orden.tareas],
         ampliaciones=[PresupuestoResumen.model_validate(a) for a in orden.ampliaciones] if ver_precios else [],
-        dias_estancia_cobrables=svc.dias_estancia_cobrables(orden, date.today()),
+        dias_estancia_cobrables=svc.dias_estancia_cobrables(orden, date.today(), festivos),
+        facturas=[FacturaResumen.model_validate(f) for f in orden_facturas(orden)] if ver_precios else [],
     )
 
 
 def _guardar(db: Session, orden: OrdenReparacion, yo: Usuario) -> OrdenRead:
     db.commit()
     db.expire_all()
-    return orden_read(_cargar(db, orden.id), yo)
+    return orden_read(_cargar(db, orden.id), yo, calendario.festivos(db))
 
 
 @router.get("", response_model=Page[OrdenResumen])
@@ -184,7 +190,7 @@ def crear(datos: OrdenCreate, db: Session = Depends(get_db), yo: Usuario = Depen
 
 @router.get("/{orden_id}", response_model=OrdenRead)
 def obtener(orden_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(usuario_actual)):
-    return orden_read(_cargar(db, orden_id), yo)
+    return orden_read(_cargar(db, orden_id), yo, calendario.festivos(db))
 
 
 @router.patch("/{orden_id}", response_model=OrdenRead)
@@ -224,7 +230,12 @@ def aviso_recogida(orden_id: int, db: Session = Depends(get_db), yo: Usuario = D
 @router.post("/{orden_id}/entregar", response_model=OrdenRead)
 def entregar(orden_id: int, datos: EntregaIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
     orden = _cargar(db, orden_id)
-    svc.cambiar_estado(orden, EstadoOrden.ENTREGADA)
+    if orden.estado == EstadoOrden.FACTURADA:
+        # facturada antes de recoger el vehículo: solo se anota la entrega
+        if orden.fecha_entrega is not None:
+            raise svc.conflicto("El vehículo ya se entregó")
+    else:
+        svc.cambiar_estado(orden, EstadoOrden.ENTREGADA)
     orden.fecha_entrega = svc.ahora()
     orden.km_salida = datos.km_salida
     orden.piezas_entregadas = datos.piezas_entregadas
@@ -283,7 +294,9 @@ def crear_ampliacion(
     conf = obtener_configuracion(db)
     hoy = date.today()
     rec = orden.recepcion
-    p = svc.nuevo_presupuesto(conf, rec.cliente, rec.vehiculo, hoy, TipoPresupuesto.AMPLIACION)
+    p = svc.nuevo_presupuesto(
+        conf, rec.cliente, rec.vehiculo, hoy, TipoPresupuesto.AMPLIACION, calendario.festivos(db)
+    )
     p.serie, p.numero = siguiente_numero(db, TipoDocumento.PRESUPUESTO, hoy)
     p.recepcion_id = rec.id
     p.orden_id = orden.id
@@ -407,6 +420,21 @@ def cerrar_parte(
     db.commit()
     db.refresh(parte)
     return parte
+
+
+@router.post("/{orden_id}/facturar", response_model=FacturaRead, status_code=status.HTTP_201_CREATED)
+def facturar(orden_id: int, datos: FacturarOrdenIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+    """Emite la factura de la orden (ordinaria o simplificada) y, si Verifactu está
+    activo, genera su registro de facturación encadenado."""
+    from app.api.routes.facturas import cargar, factura_read
+
+    orden = _cargar(db, orden_id)
+    f = facturacion.facturar_orden(db, orden, datos, obtener_configuracion(db), yo)
+    registrar(db, yo, "factura", f.id, "emision", {"orden": orden.codigo, "total": str(f.total)})
+    registrar(db, yo, "orden", orden.id, "facturada", {"factura": f.codigo})
+    db.commit()
+    db.expire_all()
+    return factura_read(db, cargar(db, f.id))
 
 
 @router.get("/{orden_id}/pdf", response_class=Response)
