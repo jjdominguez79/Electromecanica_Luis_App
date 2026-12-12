@@ -66,7 +66,7 @@ def _fecha(v) -> str:
     return v.strftime("%d/%m/%Y")
 
 
-def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str) -> list:
+def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str, qr=None) -> list:
     nombre = conf.nombre_comercial or conf.razon_social or "Taller"
     lineas = [f"<b>{_e(nombre)}</b>"]
     if conf.nombre_comercial and conf.razon_social:
@@ -84,7 +84,10 @@ def _cabecera(conf: ConfiguracionTaller, titulo: str, codigo: str, fecha: str) -
         lineas.append(f"Especialidades: {_e(conf.especialidades)}")
     izquierda = Paragraph("<br/>".join(lineas), NORMAL)
     derecha = Paragraph(f"<font size=14><b>{titulo}</b></font><br/><br/>Nº <b>{codigo}</b><br/>{fecha}", DER)
-    t = Table([[izquierda, derecha]], colWidths=[105 * mm, 75 * mm])
+    if qr is None:
+        t = Table([[izquierda, derecha]], colWidths=[105 * mm, 75 * mm])
+    else:  # el QR tributario va al principio de la factura, junto a la cabecera
+        t = Table([[izquierda, derecha, qr]], colWidths=[92 * mm, 50 * mm, 38 * mm])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     return [t, Spacer(1, 4 * mm)]
 
@@ -384,11 +387,7 @@ def factura(conf: ConfiguracionTaller, f, url_qr: str | None, original=None) -> 
     fechas = f"Fecha: {_fecha(f.fecha)}"
     if f.fecha_operacion:
         fechas += f"<br/>Fecha de la operación: {_fecha(f.fecha_operacion)}"
-    cab = _cabecera(conf, TITULOS_FACTURA.get(f.tipo, "FACTURA"), f.codigo, fechas)
-    if url_qr:  # el QR va al principio de la factura, junto a la cabecera
-        cab[0] = Table([[cab[0], _qr(url_qr)]], colWidths=[142 * mm, 38 * mm])
-        cab[0].setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    h = cab
+    h = _cabecera(conf, TITULOS_FACTURA.get(f.tipo, "FACTURA"), f.codigo, fechas, _qr(url_qr) if url_qr else None)
     destinatario = [
         f"<b>Cliente:</b> {_e(f.nombre_cliente)}",
         f"<b>NIF:</b> {_e(f.nif_cliente) or '—'}",
