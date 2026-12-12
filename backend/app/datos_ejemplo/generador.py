@@ -2,7 +2,7 @@
 
 El resultado es determinista para una misma semilla y fecha de referencia:
 - configuración del taller, usuarios y empleados;
-- clientes (particulares, empresas, flotas, aseguradora, renting) con NIF válidos;
+- clientes (particulares, empresas y una pequeña flota) de Cantabria con NIF válidos;
 - vehículos con matrícula, bastidor, kilómetros, ITV e histórico de titulares;
 - histórico de facturas de la «aplicación anterior» (tablas Clientes, Facting y
   Contenid, como en Access), que se carga con el mismo importador que usará el
@@ -110,7 +110,7 @@ def bastidor(rnd: random.Random, prefijo: str, anio: int) -> str:
 def telefono(rnd: random.Random, movil: bool = True) -> str:
     if movil:
         return f"6{rnd.randint(0, 99):02d} {rnd.randint(0, 999):03d} {rnd.randint(0, 999):03d}"
-    return f"95{rnd.randint(4, 5)} {rnd.randint(0, 999):03d} {rnd.randint(0, 999):03d}"
+    return f"942 {rnd.randint(0, 999):03d} {rnd.randint(0, 999):03d}"
 
 
 def sin_tildes(s: str) -> str:
@@ -257,7 +257,7 @@ def generar_mundo(rnd: random.Random, hoy: date, particulares: int = 70, antiguo
             for _ in range(rnd.randint(1, 3)):
                 vehiculo(i, rnd.choice(("turismo", "furgoneta")))
         elif c.tipo == "flota":
-            for _ in range(rnd.randint(4, 6)):
+            for _ in range(3):
                 vehiculo(i, "furgoneta")
         elif c.tipo == "renting":
             for _ in range(3):
@@ -775,7 +775,7 @@ def cargar_todo(db: Session, semilla: int = 2026, hoy: date | None = None, histo
     hoy = hoy or datetime.now(MADRID).date()
     rnd = random.Random(semilla)
     mundo = generar_mundo(rnd, hoy)
-    conf = cargar_configuracion(db, cif(rnd, "B"))
+    conf = cargar_configuracion(db, dni(rnd))  # autónomo: NIF de persona física
     usuarios, empleados = cargar_plantilla(db)
     cargar_maestros(db, mundo, rnd)
 

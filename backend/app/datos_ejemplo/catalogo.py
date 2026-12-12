@@ -24,41 +24,52 @@ APELLIDOS = (
     "Sanz", "Núñez", "Iglesias", "Medina", "Garrido", "Cortés", "Castillo", "Santos", "Lozano", "Guerrero",
 )
 
-VIAS = ("C/", "C/", "C/", "Avda.", "Plaza", "Urb.", "Ronda")
+VIAS = ("C/", "C/", "C/", "Avda.", "Paseo", "Plaza", "Barrio")
 CALLES = (
-    "Real", "Mayor", "Nueva", "Sevilla", "Andalucía", "de la Constitución", "Blas Infante", "Cervantes",
-    "Antonio Machado", "Juan Ramón Jiménez", "San Sebastián", "Virgen del Rocío", "Los Olivos",
-    "La Huerta", "del Molino", "de la Estación", "Federico García Lorca", "San José", "Santa Ana",
-    "Ramón y Cajal", "Reyes Católicos", "Pablo Picasso", "de los Pinos", "Las Flores", "del Prado",
+    "Alta", "Castilla", "Vargas", "José María de Pereda", "Julián Ceballos", "de la Constitución",
+    "San Fernando", "Cervantes", "Menéndez Pelayo", "Marqués de la Hermida", "de los Castros",
+    "Juan de la Cosa", "La Llama", "Ruiz Tagle", "Pablo Garnica", "del Besaya", "San Roque",
+    "La Iglesia", "El Campo", "La Estación", "Los Abedules", "Valdecilla", "Santa Lucía",
+    "Ramón y Cajal", "Augusto González Linares",
 )
 # (población, código postal, provincia)
 POBLACIONES = (
-    ("Dos Hermanas", "41700", "Sevilla"),
-    ("Dos Hermanas", "41701", "Sevilla"),
-    ("Dos Hermanas", "41702", "Sevilla"),
-    ("Montequinto", "41089", "Sevilla"),
-    ("Alcalá de Guadaíra", "41500", "Sevilla"),
-    ("Sevilla", "41013", "Sevilla"),
-    ("Sevilla", "41005", "Sevilla"),
-    ("Utrera", "41710", "Sevilla"),
-    ("Los Palacios y Villafranca", "41720", "Sevilla"),
-    ("Coria del Río", "41100", "Sevilla"),
-    ("Mairena del Alcor", "41510", "Sevilla"),
+    ("Torrelavega", "39300", "Cantabria"),
+    ("Torrelavega", "39301", "Cantabria"),
+    ("Torrelavega", "39316", "Cantabria"),
+    ("Santander", "39001", "Cantabria"),
+    ("Santander", "39011", "Cantabria"),
+    ("Camargo", "39600", "Cantabria"),
+    ("El Astillero", "39610", "Cantabria"),
+    ("Santa Cruz de Bezana", "39100", "Cantabria"),
+    ("Piélagos", "39470", "Cantabria"),
+    ("Polanco", "39313", "Cantabria"),
+    ("Cartes", "39311", "Cantabria"),
+    ("Los Corrales de Buelna", "39400", "Cantabria"),
+    ("Reinosa", "39200", "Cantabria"),
+    ("Suances", "39340", "Cantabria"),
 )
 
+# Datos del taller: SOLO de ejemplo. Se sustituyen en la pantalla «Empresa».
 TALLER = {
-    "razon_social": "Electromecánica Luis, S.L. (DATOS DE EJEMPLO)",
+    "razon_social": "Luis Moreno Gil (DATOS DE EJEMPLO)",
     "nombre_comercial": "Electromecánica Luis",
-    "direccion": "Pol. Ind. Carretera de la Isla, C/ Río Viejo 14, nave 3",
-    "codigo_postal": "41703",
-    "poblacion": "Dos Hermanas",
-    "provincia": "Sevilla",
-    "telefono": "955 000 000",
+    "direccion": "Pol. Ind. Tanos-Viérnoles, C/ Ejemplo 14, nave 3",
+    "codigo_postal": "39316",
+    "poblacion": "Torrelavega",
+    "provincia": "Cantabria",
+    "comunidad_autonoma": "Cantabria",
+    "telefono": "942 000 000",
     "email": "taller@electromecanica-luis.example",
-    "registro_industrial": "41/000000 (ejemplo)",
+    "registro_industrial": "39/000000 (ejemplo)",
     "especialidades": "Mecánica y electricidad",
     "precio_hora": D("48.00"),
-    "pie_documentos": "Datos de ejemplo: sustituir por los datos reales del taller en Configuración.",
+    "forma_juridica": "autonomo",
+    "regimen_iva": "general",
+    "tributacion_renta": "irpf_directa",
+    "verifactu_activo": False,
+    "programa_contable": "a3",
+    "pie_documentos": "Datos de ejemplo: sustituir por los datos reales del taller en Empresa.",
 }
 
 # usuario, nombre, rol, categoría del empleado (None = sin ficha de empleado), coste hora
@@ -72,19 +83,17 @@ PLANTILLA = (
 )
 CLAVE_DEMO = "taller2026"
 
+# El taller apenas trabaja con flotas, renting o aseguradoras: solo una pequeña flota.
 EMPRESAS = (
     ("Construcciones Hermanos Ruiz, S.L.", "empresa"),
-    ("Fontanería y Climatización Martín, S.L.", "empresa"),
-    ("Panadería La Espiga Nazarena, S.L.", "empresa"),
-    ("Reformas Integrales del Sur, S.L.", "empresa"),
-    ("Distribuciones Agrícolas Guadaíra, S.A.", "empresa"),
+    ("Fontanería y Calefacción Martín, S.L.", "empresa"),
+    ("Panadería La Espiga Pasiega, S.L.", "empresa"),
+    ("Reformas Integrales Cantabria, S.L.", "empresa"),
+    ("Distribuciones Agrícolas del Besaya, S.A.", "empresa"),
     ("Clínica Dental Sonrisa, S.L.P.", "empresa"),
-    ("Jardinería Los Olivos, S.Coop.And.", "empresa"),
-    ("Electricidad Industrial Quinto, S.L.", "empresa"),
+    ("Jardinería Los Robles, S.Coop.", "empresa"),
+    ("Electricidad Industrial Saja, S.L.", "empresa"),
     ("Transportes y Mudanzas Ejemplo, S.L.", "flota"),
-    ("Mensajería Rápida del Aljarafe, S.L.", "flota"),
-    ("Mutua de Seguros Ejemplo", "aseguradora"),
-    ("Renting de Vehículos Ejemplo, S.A.", "renting"),
 )
 
 # marca, modelo, versión, motor, combustible, años (desde, hasta), prefijo VIN, tipo

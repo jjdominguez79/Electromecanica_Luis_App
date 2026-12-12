@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     true,
 )
@@ -77,6 +78,17 @@ class ConfiguracionTaller(TimestampMixin, Base):
     garantia_km: Mapped[int] = mapped_column(Integer, server_default="2000")
     texto_rgpd: Mapped[str | None] = mapped_column(Text)
     pie_documentos: Mapped[str | None] = mapped_column(Text)
+
+    # Titular y fiscalidad. Una instalación por empresa; si el titular cambia (de
+    # autónomo a sociedad) se actualizan estos datos y las facturas nuevas usan series
+    # nuevas, mientras las emitidas conservan la copia de los datos de entonces.
+    forma_juridica: Mapped[str] = mapped_column(String(20), server_default="autonomo")
+    regimen_iva: Mapped[str] = mapped_column(String(20), server_default="general")
+    tributacion_renta: Mapped[str] = mapped_column(String(30), server_default="irpf_directa")
+    comunidad_autonoma: Mapped[str | None] = mapped_column(String(60))
+    # Verifactu (RD 1007/2023): desactivado hasta que se configure el certificado
+    verifactu_activo: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    programa_contable: Mapped[str] = mapped_column(String(20), server_default="a3")
 
 
 class Serie(Base):

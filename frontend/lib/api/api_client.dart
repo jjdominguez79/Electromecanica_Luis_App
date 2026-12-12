@@ -387,4 +387,11 @@ class ApiClient {
     );
     if (r.statusCode >= 400 && r.statusCode != 404) _decodeAny(r);
   }
+
+  // ---- Empresa (configuración del taller) ----
+  Future<Map<String, dynamic>> configuracion() => _get('/configuracion');
+
+  Future<Map<String, dynamic>> actualizarConfiguracion(
+    Map<String, dynamic> datos,
+  ) => _patch('/configuracion', datos);
 }

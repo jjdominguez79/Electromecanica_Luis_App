@@ -99,10 +99,10 @@ python -m app.datos_ejemplo                  # sobre una base vacía
 python -m app.datos_ejemplo --vaciar --si    # BORRA lo que haya y carga el ejemplo
 ```
 
-Carga la configuración del taller (marcada como ejemplo), 6 usuarios con contraseña
+Carga la configuración del taller (un autónomo de Cantabria, marcada como ejemplo y editable en la pantalla **Empresa**), 6 usuarios con contraseña
 `taller2026` (`luis` gerente, `marta` recepción, `antonio` jefe de taller, `jose`, `david`
-y `raul` mecánicos), unos 100 clientes ficticios con NIF válidos (particulares, empresas,
-flotas, aseguradora y renting), unos 130 vehículos con bastidor, ITV, kilómetros y cambios
+y `raul` mecánicos), unos 100 clientes ficticios de Cantabria con NIF válidos (particulares, empresas
+y una pequeña flota), unos 110 vehículos con bastidor, ITV, kilómetros y cambios
 de titular, unas 3.000 facturas históricas de 5 años en la serie `HIST` y el trabajo en curso:
 recepciones, presupuestos en todos los estados, órdenes abiertas, en curso, en espera de
 piezas, terminadas (una ya con estancia) y entregadas, ampliaciones por avería oculta y partes
@@ -112,6 +112,17 @@ Con `--sin-historico --exportar-antigua anterior.sqlite` se omiten las facturas 
 el histórico con la estructura de la aplicación Access (`Clientes`, `Facting`, `Contenid`)
 para probar el importador desde la pantalla (con una carpeta en vez de `.sqlite` lo exporta
 en CSV). `--solo-exportar` genera el fichero sin tocar la base.
+
+## Datos de la empresa
+
+Nada viene predeterminado: cada instalación configura su titular en la pantalla **Empresa**
+(solo gerente) o en `PATCH /api/v1/configuracion`: forma jurídica (autónomo o sociedad),
+impuesto sobre la renta (IRPF en estimación directa u objetiva, o IS), régimen de IVA,
+comunidad autónoma, programa contable (a3 por defecto) y Verifactu, **desactivado** hasta
+configurar el certificado. La API rechaza combinaciones incoherentes (sociedad con IRPF,
+autónomo con NIF de persona jurídica, IVA simplificado sin módulos, Verifactu sin NIF).
+Si el titular pasa de autónomo a sociedad se actualizan estos datos; los documentos ya
+emitidos conservan la copia de los datos de entonces.
 
 ## Importación desde otra base de datos
 

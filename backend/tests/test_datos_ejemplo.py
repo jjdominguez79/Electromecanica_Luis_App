@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from app.datos_ejemplo.generador import base_vacia, cargar_todo, exportar_sqlite
 from app.importacion.motor import RE_MATRICULA
-from app.models import Cliente, Factura, OrdenReparacion, ParteTrabajo, Presupuesto, Recepcion, Usuario, Vehiculo
+from app.models import Cliente, ConfiguracionTaller, Factura, OrdenReparacion, ParteTrabajo, Presupuesto, Recepcion, Usuario, Vehiculo
 from app.services.nif import es_valido
 
 HOY = date(2026, 12, 10)  # jueves
@@ -21,7 +21,7 @@ def test_base_de_ejemplo(db, tmp_path):
     assert len(clientes) >= 90
     # Solo el cliente antiguo con la errata deliberada del histórico tiene NIF no válido
     assert len([c for c in clientes if c.nif and not es_valido(c.nif)]) == 1
-    assert {"particular", "empresa", "flota", "aseguradora", "renting"} <= {c.tipo for c in clientes}
+    assert {c.tipo for c in clientes} == {"particular", "empresa", "flota"}  # apenas hay flotas
 
     vehiculos = db.scalars(select(Vehiculo)).all()
     assert len(vehiculos) >= 100
@@ -48,6 +48,12 @@ def test_base_de_ejemplo(db, tmp_path):
     for o in db.scalars(select(OrdenReparacion)):
         assert o.total == o.base_imponible + o.cuota_iva
         assert o.total >= Decimal(0)
+
+    conf = db.get(ConfiguracionTaller, 1)
+    assert conf.comunidad_autonoma == "Cantabria" and conf.forma_juridica == "autonomo"
+    assert conf.tributacion_renta == "irpf_directa" and not conf.verifactu_activo
+    assert es_valido(conf.nif) and conf.nif[0].isdigit()
+    assert all(c.codigo_postal.startswith("39") for c in clientes if c.codigo_postal)
 
     ruta = exportar_sqlite(resultado["historico"], tmp_path / "anterior.sqlite")
     assert ruta.stat().st_size > 10_000

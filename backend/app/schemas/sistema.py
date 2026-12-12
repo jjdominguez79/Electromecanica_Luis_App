@@ -1,9 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models.enums import Rol
+from app.models.enums import FormaJuridica, ProgramaContable, RegimenIva, Rol, TributacionRenta
 
 
 class Token(BaseModel):
@@ -77,6 +77,12 @@ class ConfiguracionBase(BaseModel):
     garantia_km: int = Field(default=2000, ge=2000)
     texto_rgpd: str | None = None
     pie_documentos: str | None = None
+    forma_juridica: FormaJuridica = FormaJuridica.AUTONOMO
+    regimen_iva: RegimenIva = RegimenIva.GENERAL
+    tributacion_renta: TributacionRenta = TributacionRenta.IRPF_DIRECTA
+    comunidad_autonoma: str | None = None
+    verifactu_activo: bool = False
+    programa_contable: ProgramaContable = ProgramaContable.A3
 
 
 class ConfiguracionUpdate(BaseModel):
@@ -98,6 +104,12 @@ class ConfiguracionUpdate(BaseModel):
     garantia_km: int | None = Field(default=None, ge=2000)
     texto_rgpd: str | None = None
     pie_documentos: str | None = None
+    forma_juridica: FormaJuridica | None = None
+    regimen_iva: RegimenIva | None = None
+    tributacion_renta: TributacionRenta | None = None
+    comunidad_autonoma: str | None = Field(default=None, max_length=60)
+    verifactu_activo: bool | None = None
+    programa_contable: ProgramaContable | None = None
 
 
 class ConfiguracionRead(ConfiguracionBase):
