@@ -14,5 +14,8 @@ class Settings(BaseSettings):
     secret_key: str = "cambiar-en-produccion-esta-clave-no-es-segura"
     token_minutos: int = 60 * 12  # una jornada de trabajo
 
+    # Envío automático a la AEAT de los registros Verifactu pendientes (hilo en segundo plano)
+    verifactu_envio_automatico: bool = True
+
 
 settings = Settings()

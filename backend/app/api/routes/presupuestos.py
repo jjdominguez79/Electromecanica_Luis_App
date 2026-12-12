@@ -20,6 +20,7 @@ from app.schemas.taller import (
     PresupuestoUpdate,
 )
 from app.schemas.vehiculo import normalizar_matricula
+from app.services import calendario
 from app.services import taller as svc
 from app.services.auditoria import registrar
 from app.services.importes import desglose_iva
@@ -100,7 +101,7 @@ def crear(datos: PresupuestoCreate, db: Session = Depends(get_db), yo: Usuario =
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Indica la recepción, o bien el cliente y el vehículo"
         )
-    p = svc.nuevo_presupuesto(conf, cliente, vehiculo, hoy, TipoPresupuesto.INICIAL)
+    p = svc.nuevo_presupuesto(conf, cliente, vehiculo, hoy, TipoPresupuesto.INICIAL, calendario.festivos(db))
     p.serie, p.numero = siguiente_numero(db, TipoDocumento.PRESUPUESTO, hoy)
     p.recepcion_id = rec.id if rec else None
     p.km = datos.km if datos.km is not None else (rec.km if rec else vehiculo.km_actuales)

@@ -1,10 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
+    LargeBinary,
     ForeignKey,
     Integer,
     Numeric,
@@ -88,7 +90,25 @@ class ConfiguracionTaller(TimestampMixin, Base):
     comunidad_autonoma: Mapped[str | None] = mapped_column(String(60))
     # Verifactu (RD 1007/2023): desactivado hasta que se configure el certificado
     verifactu_activo: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    verifactu_entorno: Mapped[str] = mapped_column(String(12), server_default="pruebas")
+    # Una vez se remite a la AEAT hay que seguir hasta el 31/12 de ese año: la baja
+    # solicitada a mitad de ejercicio queda programada para esa fecha.
+    verifactu_fin: Mapped[date | None] = mapped_column(Date)
+    # Certificado electrónico (PKCS#12) del titular o de su representante, cifrado
+    verifactu_certificado: Mapped[bytes | None] = mapped_column(LargeBinary)
+    verifactu_certificado_clave: Mapped[bytes | None] = mapped_column(LargeBinary)
+    verifactu_certificado_titular: Mapped[str | None] = mapped_column(String(200))
+    verifactu_certificado_nif: Mapped[str | None] = mapped_column(String(20))
+    verifactu_certificado_caduca: Mapped[date | None] = mapped_column(Date)
+    # Productor del sistema informático (quien firma la declaración responsable)
+    sif_productor_nombre: Mapped[str | None] = mapped_column(String(120))
+    sif_productor_nif: Mapped[str | None] = mapped_column(String(20))
+    sif_numero_instalacion: Mapped[str] = mapped_column(String(100), server_default="1")
     programa_contable: Mapped[str] = mapped_column(String(20), server_default="a3")
+
+    @property
+    def verifactu_tiene_certificado(self) -> bool:
+        return self.verifactu_certificado is not None
 
 
 class Serie(Base):
@@ -109,6 +129,17 @@ class Serie(Base):
     ejercicio: Mapped[int] = mapped_column(SmallInteger)
     ultimo_numero: Mapped[int] = mapped_column(Integer, server_default="0")
     descripcion: Mapped[str | None] = mapped_column(String(100))
+
+
+class Festivo(Base):
+    """Días inhábiles para el cómputo de plazos (validez de presupuestos, estancia)."""
+
+    __tablename__ = "festivos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fecha: Mapped[date] = mapped_column(Date, unique=True)
+    descripcion: Mapped[str] = mapped_column(String(120))
+    ambito: Mapped[str] = mapped_column(String(15))  # nacional | autonomico | local
 
 
 class Auditoria(Base):

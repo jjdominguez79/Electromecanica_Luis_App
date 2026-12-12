@@ -12,6 +12,7 @@ from app.models.enums import (
     TipoLinea,
     TipoPresupuesto,
 )
+from app.schemas.factura import FacturaResumen
 
 NIVELES_COMBUSTIBLE = ["reserva", "1/4", "1/2", "3/4", "lleno"]
 
@@ -293,3 +294,4 @@ class OrdenRead(OrdenResumen):
     dias_estancia_cobrables: int = Field(
         description="Días hábiles tras los 3 primeros desde el aviso de recogida (art. 15.2)"
     )
+    facturas: list[FacturaResumen] = []
