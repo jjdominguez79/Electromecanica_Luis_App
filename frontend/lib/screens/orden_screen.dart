@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import '../formato.dart';
+import '../models/factura.dart';
 import '../models/taller.dart';
 import 'comun.dart';
 import 'editor_lineas.dart';
+import 'factura_screen.dart';
 import 'presupuesto_screen.dart';
 
 /// Ficha de la orden de reparación. El mecánico la ve sin precios y solo
@@ -123,6 +125,79 @@ class _OrdenScreenState extends State<OrdenScreen> {
     }
   }
 
+  Future<void> _facturar(Orden o) async {
+    var tipo = 'ordinaria';
+    String? forma;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('Facturar la orden ${o.codigo}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Total: ${eurosOpc(o.total)}'),
+                RadioGroup<String>(
+                  groupValue: tipo,
+                  onChanged: (v) => setState(() => tipo = v!),
+                  child: const Column(
+                    children: [
+                      RadioListTile(
+                        value: 'ordinaria',
+                        title: Text('Factura completa'),
+                      ),
+                      RadioListTile(
+                        value: 'simplificada',
+                        title: Text('Factura simplificada (hasta 400 €)'),
+                      ),
+                    ],
+                  ),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: forma,
+                  decoration: const InputDecoration(
+                    labelText: 'Forma de pago prevista',
+                  ),
+                  items: [
+                    for (final e in mediosPago.entries)
+                      if (e.key != 'compensacion')
+                        DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) => setState(() => forma = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Emitir factura'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final f = await ejecutar(
+      context,
+      () => widget.api.facturarOrden(o.id, tipo: tipo, formaPago: forma),
+    );
+    if (f == null || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => FacturaScreen(api: widget.api, id: f.resumen.id),
+      ),
+    );
+    await _cargar();
+  }
+
   Future<void> _ampliacion(Orden o) async {
     final averia = TextEditingController();
     final lineas = await dialogoLineas(
@@ -180,7 +255,23 @@ class _OrdenScreenState extends State<OrdenScreen> {
     }
   }
 
-  List<Widget> _accionesEstado(Orden o) {
+  List<Widget> _accionesEstado(Orden o) => [
+    if (_esOficina && o.facturable)
+      FilledButton.icon(
+        onPressed: () => _facturar(o),
+        icon: const Icon(Icons.receipt_long),
+        label: const Text('Facturar'),
+      ),
+    if (_esOficina && o.estado == 'facturada' && o.entrega == null)
+      FilledButton.icon(
+        onPressed: () => _entregar(o),
+        icon: const Icon(Icons.key),
+        label: const Text('Entregar vehículo'),
+      ),
+    ..._accionesFlujo(o),
+  ];
+
+  List<Widget> _accionesFlujo(Orden o) {
     Widget boton(
       String estado,
       String texto,
@@ -374,6 +465,33 @@ class _OrdenScreenState extends State<OrdenScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
+                if (o.facturas.isNotEmpty) ...[
+                  const Divider(height: 32),
+                  Text(
+                    'Facturas',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final f in o.facturas)
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long),
+                      title: Text('${tiposFactura[f.tipo]} ${f.codigo}'),
+                      subtitle: Text(
+                        '${fecha(f.fecha)} · ${estadosCobro[f.estadoCobro]}'
+                        '${f.estado == 'anulada' ? ' · anulada' : ''}',
+                      ),
+                      trailing: Text(euros(f.total)),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                FacturaScreen(api: widget.api, id: f.id),
+                          ),
+                        );
+                        await _cargar();
+                      },
+                    ),
+                ],
                 if (o.ampliaciones.isNotEmpty) ...[
                   const Divider(height: 32),
                   Text(

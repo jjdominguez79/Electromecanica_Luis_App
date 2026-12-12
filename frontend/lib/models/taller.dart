@@ -1,3 +1,5 @@
+import 'factura.dart';
+
 /// Modelos del ciclo de taller: recepción, presupuesto y orden de reparación.
 ///
 /// Los importes llegan como texto ("45.00") y se convierten a double solo
@@ -224,6 +226,19 @@ class Orden extends Destinatario {
   ];
   bool get editable =>
       estado == 'abierta' || estado == 'espera_piezas' || estado == 'en_curso';
+
+  /// Facturas emitidas desde la orden (incluidas rectificativas).
+  List<FacturaResumen> get facturas => [
+    for (final f in (j['facturas'] as List? ?? []))
+      FacturaResumen.fromJson(f as Map<String, dynamic>),
+  ];
+
+  /// Se puede facturar si está terminada o entregada y no tiene factura vigente.
+  bool get facturable =>
+      (estado == 'terminada' ||
+          estado == 'entregada' ||
+          estado == 'facturada') &&
+      !facturas.any((f) => f.tipo != 'rectificativa' && f.estado != 'anulada');
 
   static const estados = {
     'abierta': 'Abierta',

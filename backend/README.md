@@ -58,6 +58,9 @@ El análisis funcional completo (módulos, fases y marco legal) está en el docu
 | Vehículos | `vehiculos`, `vehiculo_titulares` (histórico de propietarios), `lecturas_km` |
 | Taller | `recepciones` (resguardo de depósito), `presupuestos` + `lineas_presupuesto`, `ordenes_reparacion` + `lineas_orden`, `tareas_orden`, `partes_trabajo` |
 | Facturación | `facturas` + `lineas_factura` (el histórico de Access va en la serie `HIST`, `origen = legacy`) |
+| Verifactu | `verifactu_registros` (registros encadenados por huella), `verifactu_envios` (cada llamada a la AEAT) |
+| Cobros y caja | `cobros`, `caja_sesiones` (apertura y cierre con arqueo), `caja_movimientos` |
+| Calendario | `festivos` (nacionales, autonómicos y locales) |
 
 Criterios:
 
@@ -124,6 +127,32 @@ autónomo con NIF de persona jurídica, IVA simplificado sin módulos, Verifactu
 Si el titular pasa de autónomo a sociedad se actualizan estos datos; los documentos ya
 emitidos conservan la copia de los datos de entonces.
 
+## Facturación, cobros y caja
+
+- **Facturar** una orden terminada o entregada: `POST /api/v1/ordenes/{id}/facturar`. Series
+  `F` (completas), `FS` (simplificadas, solo hasta 400 € IVA incluido, art. 4.1 RD 1619/2012) y
+  `R` (rectificativas), por ejercicio: `F2026/00001`. La fecha no puede ser futura ni anterior a la
+  última de la serie. A una empresa sin NIF no se le emite factura completa.
+- **Rectificativas** por diferencias (`POST /api/v1/facturas/{id}/rectificativa`): por el total
+  (anula la original) o por un importe. Causa R1–R4 a elegir; R5 automática para simplificadas.
+  Si la original tenía importe pendiente, la rectificativa negativa se compensa sola.
+  Las facturas históricas (`HIST`) se pueden rectificar, pero nunca se envían a la AEAT.
+- **Protección en la base de datos** (disparadores): una factura emitida no se puede borrar ni
+  cambiar sus datos fiscales; sus líneas, tampoco. Los registros Verifactu no se pueden alterar.
+- **Cobros** (`POST /api/v1/facturas/{id}/cobros`, `DELETE /api/v1/cobros/{id}` para anular): parciales,
+  devoluciones en negativo. En efectivo exigen caja abierta y respetan el límite de 1.000 € de la
+  Ley 7/2012 (en una factura de 1.000 € o más, la parte en efectivo debe quedar por debajo).
+- **Caja** (`/api/v1/caja/...`): una sola sesión abierta; entradas, salidas e ingresos en banco;
+  cierre con arqueo (el descuadre exige explicación). La siguiente apertura parte de lo contado.
+- **Festivos** (`/api/v1/festivos`): restan días hábiles en la validez de presupuestos y en la
+  estancia. `POST /festivos/cargar` carga el calendario oficial predefinido (Cantabria 2027); los
+  dos festivos locales se añaden a mano.
+
+## Verifactu
+
+Ver [docs/verifactu.md](../docs/verifactu.md): modalidad, calendario, puesta en marcha,
+qué cubre y qué no, y borrador de la declaración responsable.
+
 ## Importación desde otra base de datos
 
 En la aplicación: menú **Importar datos** (solo gerente). Desde la línea de órdenes:
@@ -184,5 +213,10 @@ sesión (`POST /api/v1/auth/login`, formulario `username`/`password`, devuelve u
 | POST/DELETE | `/api/v1/ordenes/{id}/lineas[/{linea}]`, POST `/{id}/ampliaciones` | Conceptos y averías ocultas |
 | POST/PATCH | `/api/v1/ordenes/{id}/tareas[/{t}]`, POST `/{t}/partes`, `/{t}/partes/{p}/cerrar` | Tareas y partes de trabajo |
 | GET | `/api/v1/ordenes/{id}/pdf?precios=` | Hoja de trabajo (sin precios) o copia de oficina |
-| GET | `/api/v1/facturas[/{id}]` | Facturas (incluido el histórico) |
+| GET | `/api/v1/facturas[/{id}]`, `/{id}/pdf` · `?cobro=pendiente` | Facturas (incluido el histórico) |
+| POST | `/api/v1/ordenes/{id}/facturar`, `/api/v1/facturas/{id}/rectificativa` | Emisión y rectificación |
+| POST/GET/DELETE | `/api/v1/facturas/{id}/cobros`, `/api/v1/cobros[/{id}]` | Cobros |
+| GET/POST | `/api/v1/caja/actual`, `/abrir`, `/movimientos`, `/cerrar`, `/sesiones` | Caja |
+| GET/POST/DELETE | `/api/v1/verifactu/estado`, `/registros`, `/enviar`, `/registros/{id}/subsanar`, `/certificado` | Verifactu |
+| GET/POST/DELETE | `/api/v1/festivos`, `/festivos/cargar` | Calendario de festivos |
 | POST/GET/DELETE | `/api/v1/importacion/origenes/...`, POST `/{id}/importar` | Importación desde otra base de datos (gerente) |
