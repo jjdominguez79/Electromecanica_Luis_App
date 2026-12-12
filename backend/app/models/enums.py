@@ -86,3 +86,26 @@ class EstadoFactura(StrEnum):
     BORRADOR = "borrador"
     EMITIDA = "emitida"
     ANULADA = "anulada"  # anulada mediante rectificativa; nunca se borra
+
+
+class FormaJuridica(StrEnum):
+    AUTONOMO = "autonomo"  # persona física
+    SOCIEDAD = "sociedad"  # SL, SA...
+
+
+class RegimenIva(StrEnum):
+    GENERAL = "general"
+    SIMPLIFICADO = "simplificado"  # módulos (epígrafe IAE 691.1)
+
+
+class TributacionRenta(StrEnum):
+    IRPF_DIRECTA = "irpf_directa"  # estimación directa (normal o simplificada)
+    IRPF_OBJETIVA = "irpf_objetiva"  # módulos
+    IS = "impuesto_sociedades"
+
+
+class ProgramaContable(StrEnum):
+    A3 = "a3"
+    CONTASOL = "contasol"
+    OTRO = "otro"
+    NINGUNO = "ninguno"

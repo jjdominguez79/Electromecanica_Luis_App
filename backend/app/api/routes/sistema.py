@@ -1,5 +1,7 @@
 """Autenticación, usuarios, empleados y datos del taller."""
 
+from enum import Enum
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -21,6 +23,8 @@ from app.schemas.sistema import (
     UsuarioRead,
     UsuarioUpdate,
 )
+from app.models.enums import FormaJuridica, RegimenIva, TributacionRenta
+from app.services import nif as nifs
 from app.services.auditoria import registrar
 
 auth_router = APIRouter(prefix="/auth", tags=["autenticación"])
@@ -147,6 +151,29 @@ def actualizar_empleado(empleado_id: int, datos: EmpleadoUpdate, db: Session = D
 # --- Datos del taller ---
 
 
+def validar_fiscalidad(conf: ConfiguracionTaller) -> list[str]:
+    """Coherencia entre forma jurídica, tributación, régimen de IVA, NIF y Verifactu."""
+    errores = []
+    sociedad = conf.forma_juridica == FormaJuridica.SOCIEDAD
+    if sociedad and conf.tributacion_renta != TributacionRenta.IS:
+        errores.append("Una sociedad tributa por el Impuesto sobre Sociedades")
+    if not sociedad and conf.tributacion_renta == TributacionRenta.IS:
+        errores.append("Un autónomo tributa por IRPF, no por el Impuesto sobre Sociedades")
+    if conf.regimen_iva == RegimenIva.SIMPLIFICADO and conf.tributacion_renta != TributacionRenta.IRPF_OBJETIVA:
+        errores.append("El régimen simplificado de IVA solo es posible con IRPF en estimación objetiva (módulos)")
+    nif = nifs.normalizar(conf.nif)
+    if nif:
+        if not nifs.es_valido(nif):
+            errores.append("El NIF del titular no es válido")
+        elif sociedad and nif[0].isdigit():
+            errores.append("Una sociedad tiene NIF de persona jurídica (empieza por letra)")
+        elif not sociedad and nif[0] not in "0123456789XYZKLM":
+            errores.append("Un autónomo tiene NIF de persona física (DNI o NIE)")
+    if conf.verifactu_activo and not (nif and conf.razon_social):
+        errores.append("Para activar Verifactu hacen falta la razón social y el NIF del titular")
+    return errores
+
+
 def obtener_configuracion(db: Session) -> ConfiguracionTaller:
     conf = db.get(ConfiguracionTaller, 1)
     if conf is None:  # la migración la crea; esto cubre bases restauradas a mano
@@ -167,7 +194,13 @@ def actualizar_configuracion(
 ):
     conf = obtener_configuracion(db)
     for campo, valor in datos.model_dump(exclude_unset=True).items():
-        setattr(conf, campo, valor)
+        setattr(conf, campo, valor.value if isinstance(valor, Enum) else valor)
+    if conf.nif:
+        conf.nif = nifs.normalizar(conf.nif) or ""
+    errores = validar_fiscalidad(conf)
+    if errores:
+        db.rollback()
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "; ".join(errores))
     registrar(db, yo, "configuracion", 1, "modificacion", {"campos": sorted(datos.model_fields_set)})
     db.commit()
     db.refresh(conf)

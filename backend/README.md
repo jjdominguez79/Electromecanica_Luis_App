@@ -90,18 +90,72 @@ Los días hábiles excluyen sábados y domingos; los festivos aún no se tienen 
 | `jefe_taller` | Órdenes, tareas y ampliaciones |
 | `mecanico` | Ver órdenes **sin precios**, cambiar el estado de sus tareas e imputar sus horas |
 
-## Migración del histórico de Access
+## Base de datos de ejemplo
+
+Para probar la aplicación sin datos reales:
 
 ```bash
-# Primero en simulación, para revisar el informe de incidencias:
-python -m app.migracion.access --mdb "ruta/datos.mdb" --informe informes/migracion --simular
-# Carga definitiva (repetible: sustituye la carga anterior):
-python -m app.migracion.access --mdb "ruta/datos.mdb" --informe informes/migracion
+python -m app.datos_ejemplo                  # sobre una base vacía
+python -m app.datos_ejemplo --vaciar --si    # BORRA lo que haya y carga el ejemplo
 ```
 
-Lee el `.mdb` con el driver de Access (Windows) o `mdb-export` (Linux, paquete `mdbtools`),
-o bien CSV exportados (`--csv carpeta`). El informe incluye el cuadre de facturas, bases,
-IVA y totales por ejercicio para compararlo con Access.
+Carga la configuración del taller (un autónomo de Cantabria, marcada como ejemplo y editable en la pantalla **Empresa**), 6 usuarios con contraseña
+`taller2026` (`luis` gerente, `marta` recepción, `antonio` jefe de taller, `jose`, `david`
+y `raul` mecánicos), unos 100 clientes ficticios de Cantabria con NIF válidos (particulares, empresas
+y una pequeña flota), unos 110 vehículos con bastidor, ITV, kilómetros y cambios
+de titular, unas 3.000 facturas históricas de 5 años en la serie `HIST` y el trabajo en curso:
+recepciones, presupuestos en todos los estados, órdenes abiertas, en curso, en espera de
+piezas, terminadas (una ya con estancia) y entregadas, ampliaciones por avería oculta y partes
+de trabajo. Los datos son siempre los mismos para la misma `--semilla` y `--fecha`.
+
+Con `--sin-historico --exportar-antigua anterior.sqlite` se omiten las facturas y se guarda
+el histórico con la estructura de la aplicación Access (`Clientes`, `Facting`, `Contenid`)
+para probar el importador desde la pantalla (con una carpeta en vez de `.sqlite` lo exporta
+en CSV). `--solo-exportar` genera el fichero sin tocar la base.
+
+## Datos de la empresa
+
+Nada viene predeterminado: cada instalación configura su titular en la pantalla **Empresa**
+(solo gerente) o en `PATCH /api/v1/configuracion`: forma jurídica (autónomo o sociedad),
+impuesto sobre la renta (IRPF en estimación directa u objetiva, o IS), régimen de IVA,
+comunidad autónoma, programa contable (a3 por defecto) y Verifactu, **desactivado** hasta
+configurar el certificado. La API rechaza combinaciones incoherentes (sociedad con IRPF,
+autónomo con NIF de persona jurídica, IVA simplificado sin módulos, Verifactu sin NIF).
+Si el titular pasa de autónomo a sociedad se actualizan estos datos; los documentos ya
+emitidos conservan la copia de los datos de entonces.
+
+## Importación desde otra base de datos
+
+En la aplicación: menú **Importar datos** (solo gerente). Desde la línea de órdenes:
+
+```bash
+python -m app.importacion "ruta/datos.mdb" --simular --informe informes/importacion
+python -m app.importacion "postgresql+psycopg://usuario:clave@servidor/base" --ver-mapeo > mapeo.json
+python -m app.importacion "postgresql+psycopg://usuario:clave@servidor/base" --mapeo mapeo.json
+```
+
+Orígenes: Access `.mdb/.accdb` (driver de Access en Windows o `mdbtools` en Linux; la imagen
+Docker lo incluye), SQLite, CSV sueltos o en `.zip`, y conexión directa por dirección a
+PostgreSQL, MySQL/MariaDB (`mysql+pymysql://`), SQL Server (`mssql+pyodbc://`, requiere el driver
+ODBC) u Oracle. Solo se hacen lecturas sobre el origen.
+
+Flujo: se abre el origen, se propone automáticamente la correspondencia de tablas y columnas
+(clientes, vehículos, cabeceras y líneas de factura; reconoce la aplicación Access anterior),
+se ajusta, se **simula** (no graba nada y devuelve el informe) y se importa. Criterios:
+
+- Clientes y vehículos se localizan por NIF, nombre normalizado o matrícula; si ya existen solo
+  se completan los campos vacíos, nunca se sobrescriben.
+- Las facturas importadas llevan `origen = legacy`: conservan número y fecha, no consumen la
+  numeración de la aplicación ni se envían a la AEAT. Sin serie de origen van a `HIST`.
+- Es repetible: se sustituyen las facturas importadas antes en las mismas series; una factura
+  emitida en la aplicación con la misma serie y número nunca se sobrescribe.
+- El IVA de origen puede ser cuota o porcentaje: se toma el que cuadra con el total.
+- Informe con contadores, cuadre de base/IVA/total por ejercicio (para compararlo con el
+  programa de origen) e incidencias (NIF no válidos, matrículas raras, descuadres...). Cada
+  importación real queda en `auditoria`.
+
+`python -m app.migracion.access --mdb ... | --csv ...` sigue funcionando como atajo con la
+plantilla de la aplicación anterior.
 
 ## Copias de seguridad
 
@@ -131,3 +185,4 @@ sesión (`POST /api/v1/auth/login`, formulario `username`/`password`, devuelve u
 | POST/PATCH | `/api/v1/ordenes/{id}/tareas[/{t}]`, POST `/{t}/partes`, `/{t}/partes/{p}/cerrar` | Tareas y partes de trabajo |
 | GET | `/api/v1/ordenes/{id}/pdf?precios=` | Hoja de trabajo (sin precios) o copia de oficina |
 | GET | `/api/v1/facturas[/{id}]` | Facturas (incluido el histórico) |
+| POST/GET/DELETE | `/api/v1/importacion/origenes/...`, POST `/{id}/importar` | Importación desde otra base de datos (gerente) |

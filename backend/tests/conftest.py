@@ -50,7 +50,9 @@ def _limpiar():
         conn.execute(
             text(
                 "UPDATE configuracion_taller SET razon_social = '', nif = '', precio_hora = 45, "
-                "tipo_iva = 21, validez_presupuesto_dias = 12 WHERE id = 1"
+                "tipo_iva = 21, validez_presupuesto_dias = 12, forma_juridica = 'autonomo', "
+                "regimen_iva = 'general', tributacion_renta = 'irpf_directa', verifactu_activo = false, "
+                "comunidad_autonoma = NULL WHERE id = 1"
             )
         )
 
