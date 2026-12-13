@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=list)
     secret_key: str = Field(min_length=32, repr=False)
     api_docs: bool = True
+    modo_local_sin_red: bool = False
 
     token_minutos: int = 60 * 12  # una jornada de trabajo
 

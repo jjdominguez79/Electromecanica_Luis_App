@@ -41,13 +41,14 @@ def main() -> None:
     p.add_argument("username")
     p.add_argument("nombre")
     p.add_argument("--rol", choices=[r.value for r in Rol], default=Rol.ADMIN.value)
+    p.add_argument("--password-stdin", action="store_true", help="Lee la contraseña por entrada estándar")
     sub.add_parser("hay-admin")
     args = parser.parse_args()
     if args.orden == "crear-usuario":
-        password = getpass.getpass("Contraseña: ")
+        password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("Contraseña: ")
         if not 8 <= len(password) <= 128:
             sys.exit("La contraseña debe tener entre 8 y 128 caracteres")
-        if password != getpass.getpass("Repite la contraseña: "):
+        if not args.password_stdin and password != getpass.getpass("Repite la contraseña: "):
             sys.exit("Las contraseñas no coinciden")
         crear_usuario(args.username, args.nombre, args.rol, password)
     elif args.orden == "hay-admin":

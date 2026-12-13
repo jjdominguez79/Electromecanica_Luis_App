@@ -11,8 +11,10 @@ Tipos admitidos:
 
 import csv
 import io
+import os
 import shutil
 import subprocess
+import tempfile
 import zipfile
 from datetime import date, datetime
 from decimal import Decimal
@@ -179,14 +181,42 @@ class FuenteAccess(Fuente):
         self.descripcion = ruta.name
         self._cache: dict[str, list[dict]] = {}
         self._tablas: list[dict] | None = None
+        lector = os.environ.get("TALLER_LECTOR_ACCESS")
+        self._lector = Path(lector) if lector else None
         self._mdbtools = shutil.which("mdb-export") is not None
-        if not self._mdbtools:
+        if self._lector is None and not self._mdbtools:
             try:
                 import pyodbc  # noqa: F401
             except ImportError as e:
                 raise ErrorFuente(
                     "Para leer Access hace falta mdbtools (Linux) o el driver de Access con pyodbc (Windows)"
                 ) from e
+
+    def _leer_nativo(self, *args: str, diccionario: bool = False) -> list:
+        assert self._lector is not None
+        comando = [
+            str(self._lector / "java" / "bin" / "java.exe"),
+            "-Xmx192m",
+            "-cp",
+            str(self._lector) + os.pathsep + str(self._lector / "jackcess.jar"),
+            "LectorAccess",
+            str(self.ruta),
+            *args,
+        ]
+        with tempfile.TemporaryFile(mode="w+b") as destino:
+            try:
+                subprocess.run(
+                    comando, stdout=destino, stderr=subprocess.PIPE, check=True,
+                    timeout=180, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except (OSError, subprocess.SubprocessError) as e:
+                raise ErrorFuente(
+                    "No se pudo leer el fichero Access. Comprueba que sea un MDB/ACCDB local válido, "
+                    "sin cifrado, y que las tablas que quieres importar estén dentro del archivo."
+                ) from e
+            destino.seek(0)
+            with io.TextIOWrapper(destino, encoding="utf-8", newline="") as texto:
+                return list(csv.DictReader(texto) if diccionario else csv.reader(texto))
 
     def _conectar(self):
         import pyodbc
@@ -229,6 +259,14 @@ class FuenteAccess(Fuente):
 
     def tablas(self) -> list[dict]:
         if self._tablas is None:
+            if self._lector is not None:
+                self._tablas = [
+                    {"nombre": nombre, "columnas": columnas, "filas": int(filas)}
+                    for nombre, filas, *columnas in self._leer_nativo("tablas")
+                ]
+                if not self._tablas:
+                    raise ErrorFuente("El fichero Access no contiene tablas locales que se puedan importar")
+                return self._tablas
             resultado = []
             for nombre in sorted(self._nombres()):
                 filas = self._todas(nombre)
@@ -239,6 +277,8 @@ class FuenteAccess(Fuente):
 
     def leer(self, tabla: str, limite: int | None = None) -> list[dict]:
         self.comprobar_tabla(tabla)
+        if self._lector is not None:
+            return self._leer_nativo("leer", tabla, str(limite or 0), diccionario=True)
         filas = self._todas(tabla)
         return filas[:limite] if limite else filas
 

@@ -25,7 +25,7 @@ from app.verifactu.servicio import Trabajador
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
     trabajador = None
-    if settings.verifactu_envio_automatico:
+    if settings.verifactu_envio_automatico and not settings.modo_local_sin_red:
         trabajador = Trabajador(SessionLocal)
         trabajador.iniciar()
     yield

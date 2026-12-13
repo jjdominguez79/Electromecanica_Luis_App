@@ -5,7 +5,67 @@ Este repositorio contiene **dos aplicaciones diferentes**:
 - **Nueva aplicación del taller (recomendada para desarrollo y pruebas):** API FastAPI + PostgreSQL en [`backend/`](backend/README.md) y cliente Flutter en [`frontend/`](frontend/README.md).
 - **Aplicación de consulta antigua:** programa Windows en Python/Tkinter situado en la raíz, que consulta una base Microsoft Access. Se conserva para no romper la actualización de los equipos donde ya está instalada.
 
-## Instalar la nueva aplicación en un ordenador Windows
+## Instalar en Windows sin Docker ni hosting
+
+Ejecuta `Electromecanica-Luis-Local-Setup-1.0.0-x64.exe` en Windows x64 y abre
+**Electromecánica Luis (local)** en Inicio. En el primer arranque, la consola pide
+crear el administrador. El instalador lleva el cliente Flutter, la API con su propio
+runtime de Python, PostgreSQL 16, los componentes de Visual C++ y el lector de
+Access con su runtime Java. Se instala para el usuario actual y puede copiarse
+desde un pendrive.
+
+La API escucha en `127.0.0.1:8766` y PostgreSQL en `127.0.0.1:58765`. Los datos
+persisten en `%LOCALAPPDATA%\ElectromecanicaLuisNativo\Datos`; allí quedan también
+las claves y los registros de arranque. El acceso directo **Detener servicios locales**
+para ambos procesos. La desinstalación conserva los datos y las claves de esta edición.
+El paquete nativo crea su propia base, independiente de la instalación con Docker.
+
+### Importar el histórico de Access
+
+1. Guarda una copia del `.mdb` original. Si las tablas están vinculadas a otro
+   archivo o servidor, exporta primero esas tablas a un MDB con datos locales.
+2. Entra como administrador y abre **Importar datos → Subir fichero**. Selecciona
+   la copia del `.mdb`. El lector incorporado funciona sin Microsoft Access
+   ni un controlador ODBC.
+3. Revisa las tablas y columnas sugeridas. La aplicación reconoce la estructura
+   histórica `Clientes`, `Facting` y `Contenid`. Ejecuta **Simular** y compara el
+   conteo y el cuadre por ejercicio con el programa anterior antes de confirmar.
+
+Las facturas históricas se conservan como importadas. Esta edición bloquea la
+importación por URL y los envíos a la AEAT. El modo fiscal NO VERI*FACTU requiere
+una implementación aparte. Consulta [el alcance fiscal del proyecto](docs/verifactu.md).
+
+### Compilar y probar el instalador nativo
+
+El equipo de compilación necesita Flutter con Dart 3.14.3 o posterior, Visual Studio
+con las herramientas C++ y el runtime redistribuible Visual C++ x64, Inno Setup 6,
+un Python con `backend/requirements.txt` y PyInstaller 6.22.3, y un JDK 21. Usa los
+[binarios Windows de PostgreSQL](https://www.enterprisedb.com/download-postgresql-binaries)
+16.16, [Temurin JRE 21](https://adoptium.net/temurin/releases/?version=21)
+y [Jackcess 5.1.3](https://github.com/spannm/jackcess/releases/tag/jackcess-5.1.3).
+Comprueba los hashes oficiales antes de extraer los runtimes.
+
+```powershell
+.\packaging\windows\native\build-native.ps1 -Postgres C:\deps\pgsql -JavaRuntime C:\deps\jre21 -JackcessJar C:\deps\jackcess-5.1.3.jar -Redist C:\deps\VC.CRT -Jdk C:\deps\jdk21
+```
+
+El ejecutable queda en `dist\instalador-windows-nativo\`. En el equipo del cliente
+basta con ejecutar ese archivo.
+
+Para verificar la instalación en un Windows limpio, prepara la prueba con un MDB
+sintético. `CrearMuestra.java` en la carpeta `native` genera uno con Jackcess. La
+configuración de Windows Sandbox deshabilita la red y el portapapeles, y comparte
+el instalador y la muestra en modo de solo lectura.
+
+```powershell
+.\packaging\windows\native\preparar-sandbox.ps1 -Setup C:\prueba\Setup.exe -Mdb C:\prueba\muestra.mdb -Destino C:\prueba\sandbox
+```
+
+Abre el `.wsb` generado. La prueba instala, inicia los servicios, da de alta un
+administrador, simula e importa el MDB, comprueba el PDF y abre el cliente Flutter.
+El informe queda en `resultado\informe.json`.
+
+## Instalar en Windows con Docker
 
 El instalador x64 incluye el cliente Flutter, la API y PostgreSQL. El ordenador necesita
 Docker Desktop con el motor de contenedores Linux y el runtime de Visual C++ x64.
@@ -209,7 +269,9 @@ pip install pyodbc reportlab ttkbootstrap pillow pyinstaller
 python app.py
 ```
 
-Ejecuta siempre `python app.py` desde la raíz: `config.json` se lee y se escribe respecto al directorio actual. Al abrir la interfaz, selecciona una base `.mdb` o `.accdb`.
+Ejecuta siempre `python app.py` desde la raíz. La aplicación crea `config.json` en el directorio
+actual si hace falta y guarda ahí la ruta de Access. Git ignora ese fichero local.
+Al abrir la interfaz, selecciona una base `.mdb` o `.accdb`.
 
 Para generar el ejecutable usa la especificación incluida, que ya incorpora el recurso correcto `logo.png`:
 

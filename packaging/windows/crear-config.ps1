@@ -1,5 +1,6 @@
 param(
-    [string]$Archivo = (Join-Path $PSScriptRoot '..\..\.env')
+    [string]$Archivo = (Join-Path $PSScriptRoot '..\..\.env'),
+    [switch]$ConAdminPostgres
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,13 @@ try {
     $db = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
     $random.GetBytes($bytes)
     $jwt = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
-    [IO.File]::WriteAllLines($temporal, @("POSTGRES_PASSWORD=$db", "SECRET_KEY=$jwt"))
+    $lineas = @("POSTGRES_PASSWORD=$db", "SECRET_KEY=$jwt")
+    if ($ConAdminPostgres) {
+        $random.GetBytes($bytes)
+        $admin = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+        $lineas += "POSTGRES_ADMIN_PASSWORD=$admin"
+    }
+    [IO.File]::WriteAllLines($temporal, $lineas)
     try { [IO.File]::Move($temporal, $destino) }
     catch [IO.IOException] { if (-not [IO.File]::Exists($destino)) { throw } }
 }

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import solo_admin, usuario_actual
+from app.core.config import settings
 from app.core.security import crear_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models import ConfiguracionTaller, Empleado, RegistroFacturacion, Usuario
@@ -226,6 +227,8 @@ def ver_configuracion(db: Session = Depends(get_db)):
 def actualizar_configuracion(
     datos: ConfiguracionUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
+    if settings.modo_local_sin_red and datos.verifactu_activo is True:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "VERI*FACTU requiere remisión a la AEAT")
     conf = obtener_configuracion(db)
     cambios = datos.model_dump(exclude_unset=True)
     estaba_activo = conf.verifactu_activo

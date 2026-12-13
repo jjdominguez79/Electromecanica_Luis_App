@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import solo_admin
+from app.core.config import settings
 from app.db.session import get_db
 from app.importacion import mapeo as mapeos
 from app.importacion import registro
@@ -122,6 +123,8 @@ def abrir_desde_fichero(archivo: UploadFile = File(...), usuario: Usuario = Depe
 @router.post("/origenes/url", response_model=OrigenRead, status_code=status.HTTP_201_CREATED)
 def abrir_desde_url(datos: OrigenUrl, usuario: Usuario = Depends(solo_admin)):
     """Conecta con otra base de datos (PostgreSQL, MySQL/MariaDB, SQL Server...). Solo lectura."""
+    if settings.modo_local_sin_red:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "En esta instalación solo se importan ficheros locales")
     try:
         fuente = FuenteSQL.desde_url(datos.url.strip())
     except ErrorFuente as e:

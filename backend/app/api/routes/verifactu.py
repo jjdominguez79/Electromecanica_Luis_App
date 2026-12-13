@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import solo_admin
+from app.core.config import settings
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import EnvioVerifactu, RegistroFacturacion, Usuario
@@ -118,6 +119,8 @@ def registros(
 @router.post("/enviar", response_model=EstadoVerifactu)
 def enviar(db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     """Envía ya los pendientes si el control de flujo de la AEAT lo permite."""
+    if settings.modo_local_sin_red:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "El envío a la AEAT está deshabilitado en la instalación sin red")
     try:
         envio = svc.enviar_pendientes(db)
     except svc.VerifactuNoDisponible as e:
