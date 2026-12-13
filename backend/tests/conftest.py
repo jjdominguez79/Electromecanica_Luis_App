@@ -57,7 +57,7 @@ def _limpiar():
                 "comunidad_autonoma = NULL, verifactu_fin = NULL, verifactu_entorno = 'pruebas', "
                 "verifactu_certificado = NULL, verifactu_certificado_clave = NULL, "
                 "verifactu_certificado_titular = NULL, verifactu_certificado_nif = NULL, "
-                "verifactu_certificado_caduca = NULL, sif_productor_nombre = NULL, sif_productor_nif = NULL "
+                "verifactu_certificado_caduca = NULL "
                 "WHERE id = 1"
             )
         )

@@ -205,8 +205,6 @@ def actualizar_configuracion(
         setattr(conf, campo, valor.value if isinstance(valor, Enum) else valor)
     if conf.nif:
         conf.nif = nifs.normalizar(conf.nif) or ""
-    if conf.sif_productor_nif:
-        conf.sif_productor_nif = nifs.normalizar(conf.sif_productor_nif)
     errores = validar_fiscalidad(conf)
     if cambios.get("verifactu_activo") is True:
         errores += [e for e in verifactu.requisitos_activacion(conf) if e not in errores]

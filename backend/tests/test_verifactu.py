@@ -59,7 +59,6 @@ def certificado_p12(nif="12345678Z", nombre="LUIS", apellidos="MORENO GIL", clav
 def activar(client, **cert):
     r = client.patch(f"{API}/configuracion", json={
         "razon_social": "Luis Moreno Gil", "nif": "12345678Z",
-        "sif_productor_nombre": "Gestinem Asesores", "sif_productor_nif": "B12345674",
     })
     assert r.status_code == 200, r.text
     r = client.patch(f"{API}/configuracion", json={"verifactu_activo": True})
@@ -138,7 +137,7 @@ def test_registro_encadenado_y_valido(client):
         ns = {"sf": xml.NS_SF}
         assert el.findtext(".//sf:Destinatarios/sf:IDDestinatario/sf:NIF", namespaces=ns) == "00000000T"
         assert el.findtext(".//sf:Encadenamiento/sf:PrimerRegistro", namespaces=ns) == "S"
-        assert el.findtext(".//sf:SistemaInformatico/sf:NIF", namespaces=ns) == "B12345674"
+        assert el.findtext(".//sf:SistemaInformatico/sf:NIF", namespaces=ns) == "B16916967"
         reg2 = s.get(RegistroFacturacion, r2["id"])
         assert "FacturaSinIdentifDestinatarioArt61d" not in reg2.xml  # F2 sin destinatario
     # rectificativa: R1 por diferencias, referida a la original, validada contra el XSD
@@ -236,3 +235,15 @@ def test_certificado_de_representante(client, aeat):
     assert cab.findtext(f"{{{xml.NS_SF}}}Representante/{{{xml.NS_SF}}}NIF") == "B12345674"
     assert cab.findtext(f"{{{xml.NS_SF}}}ObligadoEmision/{{{xml.NS_SF}}}NIF") == "12345678Z"
     assert est["verifactu_tiene_certificado"] is True and "verifactu_certificado" not in est
+
+
+def test_declaracion_responsable(client):
+    r = client.get(f"{API}/verifactu/declaracion")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    valores = {a["titulo"]: a["valor"] for a in d["apartados"]}
+    assert valores["Productor"] == "ASESORIA GESTINEM SL, NIF B16916967"
+    assert "39002 Santander" in valores["Dirección de contacto del productor"]
+    assert valores["Versión"] in d["texto"]
+    # El productor ya no se configura por instalación
+    assert "sif_productor_nif" not in client.get(f"{API}/configuracion").json()

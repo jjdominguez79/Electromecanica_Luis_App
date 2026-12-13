@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import oficina, solo_gerente
+from app.api.deps import oficina, solo_gerente, usuario_actual
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import EnvioVerifactu, RegistroFacturacion, Usuario
@@ -15,7 +15,7 @@ from app.models.enums import EstadoRegistro
 from app.schemas.common import Page
 from app.schemas.factura import RegistroVerifactuRead
 from app.services.auditoria import registrar
-from app.verifactu import certificado
+from app.verifactu import certificado, declaracion
 from app.verifactu import servicio as svc
 
 router = APIRouter(prefix="/verifactu", tags=["verifactu"])
@@ -81,6 +81,22 @@ def estado(db: Session = Depends(get_db)):
         segundos_para_envio=svc.turno(db).segundos,
         ultimo_envio=EnvioRead.model_validate(ultimo, from_attributes=True) if ultimo else None,
         obligacion={k: str(v) for k, v in OBLIGACION.items()},
+    )
+
+
+class DeclaracionRead(BaseModel):
+    titulo: str
+    apartados: list[dict[str, str]]
+    texto: str
+
+
+@router.get("/declaracion", response_model=DeclaracionRead, dependencies=[Depends(usuario_actual)])
+def declaracion_responsable():
+    """Declaración responsable del productor, accesible desde la propia aplicación."""
+    return DeclaracionRead(
+        titulo=declaracion.TITULO,
+        apartados=[{"titulo": t, "valor": v} for t, v in declaracion.apartados()],
+        texto=declaracion.texto(),
     )
 
 

@@ -420,6 +420,9 @@ class ApiClient {
   // ---- Verifactu ----
   Future<Map<String, dynamic>> estadoVerifactu() => _get('/verifactu/estado');
 
+  Future<Map<String, dynamic>> declaracionResponsable() =>
+      _get('/verifactu/declaracion');
+
   Future<Map<String, dynamic>> enviarVerifactu() => _post('/verifactu/enviar');
 
   Future<void> subsanarRegistro(int registroId) =>

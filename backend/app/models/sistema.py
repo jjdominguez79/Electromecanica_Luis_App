@@ -100,9 +100,7 @@ class ConfiguracionTaller(TimestampMixin, Base):
     verifactu_certificado_titular: Mapped[str | None] = mapped_column(String(200))
     verifactu_certificado_nif: Mapped[str | None] = mapped_column(String(20))
     verifactu_certificado_caduca: Mapped[date | None] = mapped_column(Date)
-    # Productor del sistema informático (quien firma la declaración responsable)
-    sif_productor_nombre: Mapped[str | None] = mapped_column(String(120))
-    sif_productor_nif: Mapped[str | None] = mapped_column(String(20))
+    # El productor del sistema informático es fijo (app.verifactu.PRODUCTOR_*)
     sif_numero_instalacion: Mapped[str] = mapped_column(String(100), server_default="1")
     programa_contable: Mapped[str] = mapped_column(String(20), server_default="a3")
 

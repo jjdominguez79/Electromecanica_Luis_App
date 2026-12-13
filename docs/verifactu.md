@@ -49,8 +49,8 @@
    app lo envía como **Representante**: debe existir apoderamiento en el registro de
    apoderamientos de la AEAT para este trámite o actuar como colaborador social. El
    certificado y su contraseña se guardan cifrados con una clave derivada de `SECRET_KEY`.
-3. **Sistema informático**: nombre y NIF del **productor** (quien firma la declaración
-   responsable) y número de instalación.
+3. **Sistema informático**: número de instalación. El **productor** es fijo en el código
+   (`app/verifactu/__init__.py`): ASESORIA GESTINEM SL, NIF B16916967.
 4. Entorno **Pruebas**: activar, emitir alguna factura de prueba y comprobar que se registra.
    Las facturas emitidas en pruebas **no quedan registradas** en la AEAT real.
 5. Desactivar, pasar a **Producción** y activar. Desde ese momento, cada factura real se envía.
@@ -66,19 +66,22 @@
   (N1), pensado para suplidos.
 - Certificados de sello de empresa (otro endpoint de la AEAT).
 
-## Borrador de declaración responsable (RD 1007/2023, art. 13)
+## Declaración responsable (RD 1007/2023, art. 13; Orden HAC/1177/2024, art. 15)
 
-> Debe revisarla y firmarla el **productor** del sistema y estar accesible desde la propia
-> aplicación y en cada versión. Texto orientativo a completar:
+La suscribe el productor, **ASESORIA GESTINEM SL** (NIF B16916967, Calle Atilano Rodríguez 4,
+entresuelo 7, 39002 Santander, Cantabria). Su texto se genera en
+`app/verifactu/declaracion.py` a partir de las constantes de `app/verifactu/__init__.py`, se
+sirve en `GET /api/v1/verifactu/declaracion` y se consulta en **Empresa → Verifactu →
+Declaración responsable**.
 
-**Declaración responsable del sistema informático de facturación**
+Va ligada a la versión: al publicar una versión nueva hay que actualizar `VERSION_SISTEMA` y,
+con ella, `FECHA_DECLARACION`. Contenido:
 
-- Nombre del sistema: *Taller ERP* · Código identificador: *TE* · Versión: *0.3.0*.
-- Componentes: aplicación servidor (Python/FastAPI, PostgreSQL) y cliente (Flutter), instalados
-  en el servidor del taller.
-- Tipo de uso: exclusivamente como VERI\*FACTU (`TipoUsoPosibleSoloVerifactu = S`); no permite
-  varios obligados tributarios (`TipoUsoPosibleMultiOT = N`).
-- Productor: *[razón social]*, NIF *[NIF]*, domicilio *[dirección completa]*.
-- El productor declara que el sistema cumple lo dispuesto en el art. 29.2.j) de la Ley 58/2003,
-  General Tributaria, en el Reglamento aprobado por el RD 1007/2023 y en la Orden HAC/1177/2024.
-- Lugar y fecha de suscripción: *[…]*.
+- Nombre del sistema (*Taller ERP*), código identificador (*TE*) y versión.
+- Componentes y funcionalidades.
+- Uso exclusivo como VERI\*FACTU (`TipoUsoPosibleSoloVerifactu = S`) y un único obligado
+  tributario por instalación (`TipoUsoPosibleMultiOT = N`). Sin firma de registros, por
+  remitirse a la AEAT.
+- Productor, NIF y dirección postal de contacto.
+- Manifestación de cumplimiento del art. 29.2.j) LGT, el RD 1007/2023 y la Orden HAC/1177/2024.
+- Lugar y fecha de suscripción.
