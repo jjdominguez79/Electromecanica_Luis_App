@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import oficina, usuario_actual
+from app.api.deps import solo_admin
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import Cliente, Presupuesto, Recepcion, Usuario, Vehiculo
@@ -26,7 +26,7 @@ from app.services.auditoria import registrar
 from app.services.importes import desglose_iva
 from app.services.numeracion import siguiente_numero
 
-router = APIRouter(prefix="/presupuestos", tags=["presupuestos"], dependencies=[Depends(oficina)])
+router = APIRouter(prefix="/presupuestos", tags=["presupuestos"], dependencies=[Depends(solo_admin)])
 
 
 def presupuesto_read(p: Presupuesto) -> PresupuestoRead:
@@ -86,7 +86,7 @@ def listar(
 
 
 @router.post("", response_model=PresupuestoRead, status_code=status.HTTP_201_CREATED)
-def crear(datos: PresupuestoCreate, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def crear(datos: PresupuestoCreate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     conf = obtener_configuracion(db)
     hoy = date.today()
     rec = None
@@ -128,7 +128,7 @@ def obtener(presupuesto_id: int, db: Session = Depends(get_db)):
 
 @router.patch("/{presupuesto_id}", response_model=PresupuestoRead)
 def actualizar(
-    presupuesto_id: int, datos: PresupuestoUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)
+    presupuesto_id: int, datos: PresupuestoUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
     p = _cargar(db, presupuesto_id)
     if p.estado != EstadoPresupuesto.BORRADOR:
@@ -145,7 +145,7 @@ def actualizar(
 
 @router.post("/{presupuesto_id}/enviar", response_model=PresupuestoRead)
 def enviar(
-    presupuesto_id: int, datos: ComunicacionIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)
+    presupuesto_id: int, datos: ComunicacionIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
     """Registra la comunicación al cliente (fecha y canal)."""
     p = _cargar(db, presupuesto_id)
@@ -160,7 +160,7 @@ def enviar(
 
 
 @router.post("/{presupuesto_id}/aceptar", response_model=PresupuestoRead)
-def aceptar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def aceptar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     p = _cargar(db, presupuesto_id)
     svc.aceptar_presupuesto(db, p, date.today())
     registrar(db, yo, "presupuesto", p.id, "aceptacion")
@@ -168,7 +168,7 @@ def aceptar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = De
 
 
 @router.post("/{presupuesto_id}/rechazar", response_model=PresupuestoRead)
-def rechazar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def rechazar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     p = _cargar(db, presupuesto_id)
     if p.estado not in (EstadoPresupuesto.BORRADOR, EstadoPresupuesto.ENVIADO, EstadoPresupuesto.CADUCADO):
         raise svc.conflicto(f"El presupuesto está {p.estado}")
@@ -178,7 +178,7 @@ def rechazar(presupuesto_id: int, db: Session = Depends(get_db), yo: Usuario = D
     return _guardar(db, p)
 
 
-@router.get("/{presupuesto_id}/pdf", response_class=Response, dependencies=[Depends(usuario_actual)])
+@router.get("/{presupuesto_id}/pdf", response_class=Response)
 def pdf(presupuesto_id: int, db: Session = Depends(get_db)):
     p = _cargar(db, presupuesto_id)
     contenido = documentos.presupuesto(obtener_configuracion(db), p, desglose_iva(p.lineas))

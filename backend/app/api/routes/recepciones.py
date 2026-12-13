@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import oficina, usuario_actual
+from app.api.deps import solo_admin
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import Cliente, Recepcion, Usuario, Vehiculo
@@ -18,7 +18,7 @@ from app.services import taller as svc
 from app.services.auditoria import registrar
 from app.services.numeracion import siguiente_numero
 
-router = APIRouter(prefix="/recepciones", tags=["recepción"], dependencies=[Depends(usuario_actual)])
+router = APIRouter(prefix="/recepciones", tags=["recepción"], dependencies=[Depends(solo_admin)])
 
 
 @router.get("", response_model=Page[RecepcionResumen])
@@ -43,7 +43,7 @@ def listar(
 
 
 @router.post("", response_model=RecepcionRead, status_code=status.HTTP_201_CREATED)
-def crear(datos: RecepcionCreate, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def crear(datos: RecepcionCreate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     cliente = svc.get_or_404(db, Cliente, datos.cliente_id, "Cliente")
     vehiculo = svc.get_or_404(db, Vehiculo, datos.vehiculo_id, "Vehículo")
     if datos.renuncia_presupuesto and datos.finalidad != FinalidadDeposito.REPARACION:
@@ -77,7 +77,7 @@ def obtener(recepcion_id: int, db: Session = Depends(get_db)):
 
 @router.patch("/{recepcion_id}", response_model=RecepcionRead)
 def actualizar(
-    recepcion_id: int, datos: RecepcionUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)
+    recepcion_id: int, datos: RecepcionUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
     rec = svc.get_or_404(db, Recepcion, recepcion_id, "Recepción")
     svc.recepcion_abierta(rec)
@@ -92,7 +92,7 @@ def actualizar(
 
 
 @router.post("/{recepcion_id}/firmar", response_model=RecepcionRead)
-def firmar(recepcion_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def firmar(recepcion_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     """Registra que el cliente ha firmado el resguardo de depósito."""
     rec = svc.get_or_404(db, Recepcion, recepcion_id, "Recepción")
     if rec.firmado_en is None:
@@ -104,7 +104,7 @@ def firmar(recepcion_id: int, db: Session = Depends(get_db), yo: Usuario = Depen
 
 
 @router.post("/{recepcion_id}/salida", response_model=RecepcionRead)
-def salida(recepcion_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def salida(recepcion_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     """Devolución del vehículo sin reparar (presupuesto rechazado, art. 14.4)."""
     rec = svc.get_or_404(db, Recepcion, recepcion_id, "Recepción")
     svc.recepcion_abierta(rec)

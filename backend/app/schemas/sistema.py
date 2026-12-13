@@ -20,6 +20,7 @@ class UsuarioBase(BaseModel):
 
 class UsuarioCreate(UsuarioBase):
     password: str = Field(min_length=8, max_length=128)
+    empleado_id: int | None = None
 
 
 class UsuarioUpdate(BaseModel):
@@ -27,6 +28,7 @@ class UsuarioUpdate(BaseModel):
     rol: Rol | None = None
     activo: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    empleado_id: int | None = None
 
 
 class UsuarioRead(UsuarioBase):

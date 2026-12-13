@@ -7,7 +7,7 @@ import 'buscador_lista.dart';
 import 'comun.dart';
 import 'orden_screen.dart';
 
-/// Órdenes de reparación activas. Para el mecánico, solo las suyas.
+/// Órdenes de reparación activas. Para el empleado, solo las suyas.
 class TallerScreen extends StatefulWidget {
   const TallerScreen({super.key, required this.api, required this.usuario});
 
@@ -32,7 +32,7 @@ class _TallerScreenState extends State<TallerScreen> {
       cargar: (texto) => widget.api.ordenes(
         matricula: texto,
         estados: _soloActivas ? _activas : const [],
-        empleadoId: u.esMecanico ? u.empleadoId : null,
+        empleadoId: u.esEmpleado ? u.empleadoId : null,
       ),
       acciones: [
         FilterChip(
@@ -48,7 +48,11 @@ class _TallerScreenState extends State<TallerScreen> {
         leading: const Icon(Icons.build),
         title: Text('${o.matricula} · ${o.descripcionVehiculo ?? ''}'),
         subtitle: Text(
-          '${o.codigo} · ${o.nombreCliente} · prevista ${fechaOpc(o.fechaPrevista)}',
+          [
+            o.codigo,
+            if (u.esAdmin) o.nombreCliente,
+            'prevista ${fechaOpc(o.fechaPrevista)}',
+          ].join(' · '),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

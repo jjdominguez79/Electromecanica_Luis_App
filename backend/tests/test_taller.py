@@ -110,13 +110,21 @@ def test_ciclo_completo(client):
 
     # Mecánico: ve la orden sin precios y ficha en su tarea
     jefe = client.post(f"{API}/empleados", json={"nombre": "Jefe"}).json()
-    mec = cliente_con_rol("pepe", "mecanico", empleado="Pepe")
+    mec = cliente_con_rol("pepe", "empleado", empleado="Pepe")
     pepe_id = mec.get(f"{API}/auth/me").json()["empleado_id"]
     tarea = orden["tareas"][0]
+    assert mec.get(f"{API}/ordenes").json()["total"] == 0
+    assert mec.get(f"{API}/ordenes/{oid}").status_code == 404
+    assert mec.patch(f"{API}/ordenes/{oid}/tareas/{tarea['id']}", json={"estado": "terminada"}).status_code == 403
     client.patch(f"{API}/ordenes/{oid}/tareas/{tarea['id']}", json={"empleado_id": pepe_id})
     client.patch(f"{API}/ordenes/{oid}", json={"jefe_taller_id": jefe["id"]})
     vista = mec.get(f"{API}/ordenes/{oid}").json()
     assert vista["total"] is None and vista["lineas"][0]["importe"] is None
+    assert vista["nombre_cliente"] == "" and vista["nif_cliente"] is None
+    assert vista["facturas"] == []
+    assert [t["id"] for t in vista["tareas"]] == [tarea["id"]]
+    assert mec.get(f"{API}/ordenes").json()["total"] == 1
+    assert mec.get(f"{API}/ordenes", params={"empleado_id": jefe["id"]}).json()["total"] == 0
     assert mec.post(f"{API}/presupuestos", json={"recepcion_id": rec["id"], "lineas": LINEAS}).status_code == 403
     inicio = datetime.now(UTC) - timedelta(hours=2)
     r = mec.post(
@@ -226,13 +234,19 @@ def test_cambio_de_titular(client):
 
 
 def test_usuarios_y_permisos(client):
-    r = client.post(f"{API}/usuarios", json={"username": "Recep", "nombre": "Recepción", "rol": "recepcion", "password": "12345678"})
+    r = client.post(f"{API}/usuarios", json={"username": "Recep", "nombre": "Recepción", "rol": "empleado", "password": "12345678"})
     assert r.status_code == 201 and r.json()["username"] == "recep"
-    assert client.post(f"{API}/usuarios", json={"username": "recep", "nombre": "X", "rol": "recepcion", "password": "12345678"}).status_code == 409
-    recep = cliente_con_rol("maria", "recepcion")
+    assert r.json()["empleado_id"] is not None
+    assert client.post(f"{API}/usuarios", json={"username": "recep", "nombre": "X", "rol": "empleado", "password": "12345678"}).status_code == 409
+    recep = cliente_con_rol("maria", "empleado")
     assert recep.get(f"{API}/usuarios").status_code == 403
+    for recurso in ("clientes", "vehiculos", "recepciones", "empleados", "configuracion", "facturas"):
+        assert recep.get(f"{API}/{recurso}").status_code == 403
+    assert recep.get(f"{API}/ordenes").json()["items"] == []
     assert recep.patch(f"{API}/configuracion", json={"precio_hora": "50"}).status_code == 403
     assert client.patch(f"{API}/configuracion", json={"validez_presupuesto_dias": 5}).status_code == 422
+    uid_admin = client.get(f"{API}/auth/me").json()["id"]
+    assert client.patch(f"{API}/usuarios/{uid_admin}", json={"rol": "empleado"}).status_code == 409
     # baja de usuario: su token deja de valer
     uid = recep.get(f"{API}/auth/me").json()["id"]
     client.patch(f"{API}/usuarios/{uid}", json={"activo": False})

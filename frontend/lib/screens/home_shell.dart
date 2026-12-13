@@ -9,6 +9,7 @@ import 'facturas_screen.dart';
 import 'importacion_screen.dart';
 import 'recepciones_screen.dart';
 import 'taller_screen.dart';
+import 'usuarios_screen.dart';
 import 'vehiculos_screen.dart';
 
 class _Seccion {
@@ -43,24 +44,29 @@ class _HomeShellState extends State<HomeShell> {
     final api = widget.api;
     final u = widget.usuario;
     return [
-      if (!u.esMecanico)
+      if (u.esAdmin)
         _Seccion(Icons.login, 'Recepción', RecepcionesScreen(api: api)),
       _Seccion(
         Icons.build,
-        u.esMecanico ? 'Mis trabajos' : 'Taller',
+        u.esEmpleado ? 'Mis trabajos' : 'Taller',
         TallerScreen(api: api, usuario: u),
       ),
-      if (!u.esMecanico) ...[
+      if (u.esAdmin) ...[
         _Seccion(Icons.people, 'Clientes', ClientesScreen(api: api)),
         _Seccion(Icons.directions_car, 'Vehículos', VehiculosScreen(api: api)),
       ],
-      if (u.esOficina)
+      if (u.esAdmin)
         _Seccion(Icons.receipt_long, 'Facturas', FacturasScreen(api: api)),
-      if (u.esOficina)
+      if (u.esAdmin)
         _Seccion(Icons.point_of_sale, 'Caja', CajaScreen(api: api)),
-      if (u.esGerente)
-        _Seccion(Icons.store, 'Empresa', EmpresaScreen(api: api)),
-      if (u.esGerente)
+      if (u.esAdmin) _Seccion(Icons.store, 'Empresa', EmpresaScreen(api: api)),
+      if (u.esAdmin)
+        _Seccion(
+          Icons.manage_accounts,
+          'Usuarios',
+          UsuariosScreen(api: api, usuario: u),
+        ),
+      if (u.esAdmin)
         _Seccion(
           Icons.drive_folder_upload,
           'Importar datos',
@@ -75,7 +81,9 @@ class _HomeShellState extends State<HomeShell> {
     final actual = _seccion.clamp(0, secciones.length - 1);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Electromecánica Luis'),
+        title: Text(
+          widget.usuario.esEmpleado ? 'Mis trabajos' : 'Electromecánica Luis',
+        ),
         actions: [
           Center(child: Text(widget.usuario.nombre)),
           IconButton(
@@ -87,19 +95,20 @@ class _HomeShellState extends State<HomeShell> {
       ),
       body: Row(
         children: [
-          NavigationRail(
-            selectedIndex: actual,
-            onDestinationSelected: (i) => setState(() => _seccion = i),
-            labelType: NavigationRailLabelType.all,
-            destinations: [
-              for (final s in secciones)
-                NavigationRailDestination(
-                  icon: Icon(s.icono),
-                  label: Text(s.titulo),
-                ),
-            ],
-          ),
-          const VerticalDivider(width: 1),
+          if (secciones.length > 1)
+            NavigationRail(
+              selectedIndex: actual,
+              onDestinationSelected: (i) => setState(() => _seccion = i),
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (final s in secciones)
+                  NavigationRailDestination(
+                    icon: Icon(s.icono),
+                    label: Text(s.titulo),
+                  ),
+              ],
+            ),
+          if (secciones.length > 1) const VerticalDivider(width: 1),
           Expanded(child: secciones[actual].pantalla),
         ],
       ),

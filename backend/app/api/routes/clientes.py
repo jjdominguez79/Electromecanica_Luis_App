@@ -3,7 +3,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.api.deps import usuario_actual
+from app.api.deps import solo_admin
 from app.models import Cliente, Consentimiento
 from app.schemas.cliente import (
     ClienteCreate,
@@ -14,7 +14,7 @@ from app.schemas.cliente import (
 )
 from app.schemas.common import Page
 
-router = APIRouter(prefix="/clientes", tags=["clientes"], dependencies=[Depends(usuario_actual)])
+router = APIRouter(prefix="/clientes", tags=["clientes"], dependencies=[Depends(solo_admin)])
 
 
 def _get_or_404(db: Session, cliente_id: int) -> Cliente:

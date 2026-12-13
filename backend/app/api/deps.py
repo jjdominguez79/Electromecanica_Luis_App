@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -25,24 +23,12 @@ def usuario_actual(token: str = Depends(oauth2), db: Session = Depends(get_db)) 
     except (jwt.PyJWTError, KeyError, ValueError):
         raise no_autorizado
     usuario = db.get(Usuario, usuario_id)
-    if usuario is None or not usuario.activo:
+    if usuario is None or not usuario.activo or usuario.rol not in (Rol.ADMIN, Rol.EMPLEADO):
         raise no_autorizado
     return usuario
 
 
-def requiere_rol(*roles: Rol) -> Callable[[Usuario], Usuario]:
-    """El gerente siempre tiene acceso."""
-    permitidos = {r.value for r in roles} | {Rol.GERENTE.value}
-
-    def _dep(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
-        if usuario.rol not in permitidos:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para esta operación")
-        return usuario
-
-    return _dep
-
-
-# Atajos habituales
-oficina = requiere_rol(Rol.RECEPCION)
-taller = requiere_rol(Rol.RECEPCION, Rol.JEFE_TALLER)
-solo_gerente = requiere_rol()
+def solo_admin(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
+    if usuario.rol != Rol.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Esta operación requiere un administrador")
+    return usuario

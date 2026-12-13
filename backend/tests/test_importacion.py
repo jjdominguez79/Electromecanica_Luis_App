@@ -162,6 +162,6 @@ def test_formatos_y_permisos(client):
     assert r.status_code == 422
     r = client.post("/api/v1/importacion/origenes/url", json={"url": "mysql+nodriver://u:p@h/b"})
     assert r.status_code == 422
-    recepcion = cliente_con_rol("marta", "recepcion")
+    recepcion = cliente_con_rol("marta", "empleado")
     assert recepcion.get("/api/v1/importacion/entidades").status_code == 403
     assert len(client.get("/api/v1/importacion/entidades").json()) == 4

@@ -4,19 +4,20 @@ Cliente de escritorio/web/Android de la nueva aplicación del taller. Consume la
 
 ## Ejecutar
 
-```bash
-flutter pub get
+Desde `frontend/`, con Dart 3.14.3 o posterior y la API de desarrollo en marcha:
+
+```powershell
+flutter pub get --enforce-lockfile
 # Escritorio Windows
 flutter run -d windows
 # Navegador
-flutter run -d chrome
-# Otra URL de API (por defecto http://localhost:8000)
-flutter run -d windows --dart-define=API_BASE_URL=http://192.168.1.10:8000
+flutter run -d chrome --web-port=8080
 ```
 
-La aplicación pide usuario y contraseña (el primer gerente se crea en el backend con
-`python -m app.cli crear-usuario`). El menú depende del rol: el mecánico solo ve
-«Mis trabajos», sin precios, y puede fichar el tiempo de sus tareas.
+El administrador gestiona las cuentas en **Usuarios**. El empleado ve **Mis trabajos**,
+con sus tareas asignadas, y puede actualizar su estado, escribir observaciones y fichar.
+El [README raíz](../README.md) describe la creación del primer administrador y el
+instalador Windows.
 
 ## Flujo de trabajo
 

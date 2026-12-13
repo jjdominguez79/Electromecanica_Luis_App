@@ -9,9 +9,8 @@
 (Clientes, Facting, Contenid) en un fichero .sqlite, o en CSV si la ruta es una
 carpeta, para probar la importación desde la pantalla «Importar datos».
 
-Usuarios creados (contraseña: taller2026): luis (gerente), marta (recepción),
-antonio (jefe de taller), jose, david y raul (mecánicos). Cámbiala si la base
-va a estar accesible desde fuera del taller.
+Usuarios de demostración (contraseña: taller2026): luis (administrador),
+marta, antonio, jose, david y raul (empleados).
 """
 
 import argparse

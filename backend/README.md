@@ -2,30 +2,31 @@
 
 ## Arranque rápido con Docker
 
-Desde la raíz del repositorio:
+Desde PowerShell, en la raíz del repositorio:
 
-```bash
-docker compose up -d          # PostgreSQL + API
-# Documentación interactiva: http://localhost:8000/docs
+```powershell
+.\packaging\windows\crear-config.ps1
+docker compose up -d --build
+# Documentación interactiva en http://127.0.0.1:8000/docs
 ```
 
 ## Desarrollo local (sin contenedor para la API)
 
-```bash
-docker compose up -d db       # solo PostgreSQL
+Prepara una base PostgreSQL local separada. Compose mantiene su PostgreSQL en la
+red privada de Docker. En `backend/.env` configura `DATABASE_URL` con las credenciales
+de tu base local y una `SECRET_KEY` aleatoria propia.
+
+```powershell
 cd backend
-python -m venv .venv
-source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-cp .env.example .env
-alembic upgrade head          # crea las tablas
-python -m app.cli crear-usuario admin "Nombre del gerente"   # primer usuario (pide contraseña)
-uvicorn app.main:app --reload
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+# Crea y configura backend/.env a partir de .env.example antes de continuar.
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m app.cli crear-usuario admin "Nombre del administrador"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1
 ```
 
 Con Docker: `docker compose exec api python -m app.cli crear-usuario admin "Nombre"`.
-
-En producción define `SECRET_KEY` con una cadena aleatoria larga (ver `.env.example`).
 
 ## Migraciones (Alembic)
 
@@ -40,10 +41,11 @@ Revisa siempre el fichero generado en `alembic/versions/` antes de subirlo.
 
 ## Tests
 
-Se ejecutan contra un PostgreSQL real (la base `taller_test`, que crea el docker-compose):
+Se ejecutan desde la raíz contra `taller_test`, que Compose crea al inicializar
+PostgreSQL. La suite recrea su esquema y vacía las tablas de esa base:
 
-```bash
-pytest
+```powershell
+docker compose run --rm --build -v "${PWD}\backend:/app:ro" api sh scripts/test-docker.sh
 ```
 
 ## Modelo de datos
@@ -88,10 +90,8 @@ Los días hábiles excluyen sábados y domingos; los festivos aún no se tienen 
 
 | Rol | Puede |
 |---|---|
-| `gerente` | Todo, incluidos usuarios y datos del taller |
-| `recepcion` | Clientes, vehículos, recepciones, presupuestos, órdenes, entregas, facturas |
-| `jefe_taller` | Órdenes, tareas y ampliaciones |
-| `mecanico` | Ver órdenes **sin precios**, cambiar el estado de sus tareas e imputar sus horas |
+| `admin` | Usuarios, fichas de empleados, clientes, vehículos, recepción, presupuestos, taller, facturación, caja, empresa e importaciones |
+| `empleado` | Consultar las órdenes de sus tareas asignadas, cambiar estado y observaciones de sus tareas y fichar sus horas. La vista omite importes, facturas y datos directos de contacto del cliente |
 
 ## Base de datos de ejemplo
 
@@ -103,8 +103,8 @@ python -m app.datos_ejemplo --vaciar --si    # BORRA lo que haya y carga el ejem
 ```
 
 Carga la configuración del taller (un autónomo de Cantabria, marcada como ejemplo y editable en la pantalla **Empresa**), 6 usuarios con contraseña
-`taller2026` (`luis` gerente, `marta` recepción, `antonio` jefe de taller, `jose`, `david`
-y `raul` mecánicos), unos 100 clientes ficticios de Cantabria con NIF válidos (particulares, empresas
+`taller2026` (`luis` administrador y `marta`, `antonio`, `jose`, `david`
+y `raul` empleados), unos 100 clientes ficticios de Cantabria con NIF válidos (particulares, empresas
 y una pequeña flota), unos 110 vehículos con bastidor, ITV, kilómetros y cambios
 de titular, unas 3.000 facturas históricas de 5 años en la serie `HIST` y el trabajo en curso:
 recepciones, presupuestos en todos los estados, órdenes abiertas, en curso, en espera de
@@ -119,7 +119,7 @@ en CSV). `--solo-exportar` genera el fichero sin tocar la base.
 ## Datos de la empresa
 
 Nada viene predeterminado: cada instalación configura su titular en la pantalla **Empresa**
-(solo gerente) o en `PATCH /api/v1/configuracion`: forma jurídica (autónomo o sociedad),
+(solo administrador) o en `PATCH /api/v1/configuracion`: forma jurídica (autónomo o sociedad),
 impuesto sobre la renta (IRPF en estimación directa u objetiva, o IS), régimen de IVA,
 comunidad autónoma, programa contable (a3 por defecto) y Verifactu, **desactivado** hasta
 configurar el certificado. La API rechaza combinaciones incoherentes (sociedad con IRPF,
@@ -155,7 +155,7 @@ qué cubre y qué no, y borrador de la declaración responsable.
 
 ## Importación desde otra base de datos
 
-En la aplicación: menú **Importar datos** (solo gerente). Desde la línea de órdenes:
+En la aplicación: menú **Importar datos** (solo administrador). Desde la línea de órdenes:
 
 ```bash
 python -m app.importacion "ruta/datos.mdb" --simular --informe informes/importacion
@@ -197,8 +197,9 @@ Restauración: `pg_restore -d taller --clean backups/<fichero>.dump`.
 
 ## Endpoints principales
 
-Lista completa e interactiva en `http://localhost:8000/docs`. Todas las rutas `/api/v1` exigen
-sesión (`POST /api/v1/auth/login`, formulario `username`/`password`, devuelve un token *Bearer*).
+Lista interactiva en `http://127.0.0.1:8000/docs` durante el desarrollo. El cliente obtiene
+el token *Bearer* en `POST /api/v1/auth/login` con el formulario `username`/`password`.
+Las demás rutas de `/api/v1` requieren sesión y aplican los permisos del rol.
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -219,4 +220,4 @@ sesión (`POST /api/v1/auth/login`, formulario `username`/`password`, devuelve u
 | GET/POST | `/api/v1/caja/actual`, `/abrir`, `/movimientos`, `/cerrar`, `/sesiones` | Caja |
 | GET/POST/DELETE | `/api/v1/verifactu/estado`, `/registros`, `/enviar`, `/registros/{id}/subsanar`, `/certificado` | Verifactu |
 | GET/POST/DELETE | `/api/v1/festivos`, `/festivos/cargar` | Calendario de festivos |
-| POST/GET/DELETE | `/api/v1/importacion/origenes/...`, POST `/{id}/importar` | Importación desde otra base de datos (gerente) |
+| POST/GET/DELETE | `/api/v1/importacion/origenes/...`, POST `/{id}/importar` | Importación desde otra base de datos (administrador) |

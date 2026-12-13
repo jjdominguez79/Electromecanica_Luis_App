@@ -15,6 +15,7 @@ class Usuario {
     required this.nombre,
     required this.rol,
     this.empleadoId,
+    this.activo = true,
   });
 
   final int id;
@@ -22,10 +23,10 @@ class Usuario {
   final String nombre;
   final String rol;
   final int? empleadoId;
+  final bool activo;
 
-  bool get esMecanico => rol == 'mecanico';
-  bool get esGerente => rol == 'gerente';
-  bool get esOficina => rol == 'gerente' || rol == 'recepcion';
+  bool get esEmpleado => rol == 'empleado';
+  bool get esAdmin => rol == 'admin';
 
   factory Usuario.fromJson(Map<String, dynamic> j) => Usuario(
     id: j['id'] as int,
@@ -33,20 +34,28 @@ class Usuario {
     nombre: j['nombre'] as String,
     rol: j['rol'] as String,
     empleadoId: j['empleado_id'] as int?,
+    activo: j['activo'] as bool,
   );
 }
 
 class Empleado {
-  const Empleado({required this.id, required this.nombre, this.categoria});
+  const Empleado({
+    required this.id,
+    required this.nombre,
+    this.categoria,
+    this.usuarioId,
+  });
 
   final int id;
   final String nombre;
   final String? categoria;
+  final int? usuarioId;
 
   factory Empleado.fromJson(Map<String, dynamic> j) => Empleado(
     id: j['id'] as int,
     nombre: j['nombre'] as String,
     categoria: j['categoria'] as String?,
+    usuarioId: j['usuario_id'] as int?,
   );
 }
 

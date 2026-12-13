@@ -1,128 +1,234 @@
-> **Nueva aplicación en desarrollo.** Este repositorio contiene también la nueva aplicación
-> integral del taller, que sustituirá a esta herramienta de consulta:
->
-> - [`backend/`](backend/README.md): API en FastAPI + PostgreSQL (SQLAlchemy y Alembic).
-> - [`frontend/`](frontend/README.md): aplicación Flutter (Windows, web y Android).
-> - `docker-compose.yml`: levanta PostgreSQL y la API con `docker compose up -d`.
->
-> La app de consulta de Access sigue en la raíz para no romper la actualización automática
-> de los equipos donde ya está instalada.
+# Electromecánica Luis
 
-# ⚙️ Electromecánica Luis – Gestor de Facturas, Clientes y Trabajos
+Este repositorio contiene **dos aplicaciones diferentes**:
 
-Aplicación de escritorio desarrollada en **Python** con **Tkinter + ttkbootstrap**, diseñada para talleres de electromecánica que utilizan bases de datos **Microsoft Access**.
+- **Nueva aplicación del taller (recomendada para desarrollo y pruebas):** API FastAPI + PostgreSQL en [`backend/`](backend/README.md) y cliente Flutter en [`frontend/`](frontend/README.md).
+- **Aplicación de consulta antigua:** programa Windows en Python/Tkinter situado en la raíz, que consulta una base Microsoft Access. Se conserva para no romper la actualización de los equipos donde ya está instalada.
 
-Permite a los usuarios:
+## Instalar la nueva aplicación en un ordenador Windows
 
-- Buscar clientes con un filtro dinámico.
-- Ver sus facturas.
-- Ver los trabajos realizados.
-- Consultar el detalle de cada factura.
-- Exportar facturas a **PDF profesional**, con logotipo, totales e IVA.
-- Conectarse a cualquier base de datos Access (`.mdb` o `.accdb`).
-- Generar un ejecutable para distribución en otros equipos.
+El instalador x64 incluye el cliente Flutter, la API y PostgreSQL. El ordenador necesita
+Docker Desktop con el motor de contenedores Linux y el runtime de Visual C++ x64.
+Ejecuta `Electromecanica-Luis-Setup-1.0.0-x64.exe` y abre **Electromecánica Luis** desde
+Inicio. En el primer arranque, la consola pide el usuario, el nombre y la contraseña del
+administrador. Después abre la aplicación. La primera puesta en marcha puede tardar
+mientras se cargan las imágenes incluidas.
 
-Esta herramienta está adaptada especialmente para **Electromecánica Luis** y puede personalizarse fácilmente.
+El administrador da de alta cuentas en **Usuarios** y asigna tareas desde **Taller**.
+Un empleado ve sus órdenes asignadas en **Mis trabajos** y puede actualizar sus tareas y
+fichar sus horas. Al migrar una base existente, los gerentes pasan a administrador y los
+demás usuarios a empleado. Se conservan las cuentas, contraseñas y fichas vinculadas.
 
----
+La API instalada escucha en `127.0.0.1:8765`. PostgreSQL solo es accesible dentro de
+la red de Docker. Respaldar la instalación requiere conservar el volumen
+`electromecanica-luis-local_datos` y el fichero privado
+`%LOCALAPPDATA%\ElectromecanicaLuis\Datos\.env`, que contiene las claves generadas en el
+primer arranque. El acceso directo **Detener servicios del taller** y el desinstalador
+detienen los contenedores y conservan ambos.
 
-## 🚀 Tecnologías utilizadas
+### Generar el instalador
 
-- **Python 3.10+**
-- **Tkinter** (interfaz gráfica)
-- **ttkbootstrap** (estilos modernos)
-- **pyodbc** (conexión a Access)
-- **reportlab** (generación de facturas en PDF)
-- **PyInstaller** (para generar el ejecutable)
+En el equipo de compilación deben estar disponibles Flutter con Dart 3.14.3 o posterior,
+Visual Studio con las herramientas de C++, Docker Desktop e Inno Setup 6. Desde la raíz:
 
----
-
-## 📂 Estructura del proyecto
-
-.
-├── app.py → Archivo principal de ejecución
-├── db.py → Conexión y consultas a Access
-├── config.py → Utilidades de configuración
-├── invoice_pdf.py → Generación de facturas en PDF
-│
-├── ui/
-│ ├── main_window.py → Ventana principal (Tkinter)
-│ ├── clientes_tab.py → Pestaña de clientes
-│ ├── facturas_tab.py → Pestaña de facturas
-│ ├── trabajos_tab.py → Pestaña de trabajos
-│ └── init.py
-│
-├── logo.jpg → Logo para el PDF
-│
-├── .gitignore → Ignora binarios y archivos generados
-└── README.md → Este archivo
-
-
----
-
-## 🧩 Instalación
-
-### 1. Crear un entorno virtual
-
-```
-python -m venv venv
+```powershell
+.\packaging\windows\build-installer.ps1
 ```
 
-### 2. Activar el entorno virtualActivar:
+El archivo se genera en `dist\instalador-windows\`. Se puede elegir un SDK concreto con
+`-Flutter C:\ruta\flutter\bin\flutter.bat` y otro compilador de Inno Setup con `-Iscc`.
+La instalación utiliza una base nueva e independiente de la de desarrollo.
 
-Windows
+## Arranque rápido de la nueva aplicación en este equipo (Windows)
 
-``` 
-venv\Scripts\activate
+### Requisitos comprobados
+
+| Requisito | Estado en este equipo |
+|---|---|
+| Docker Desktop | Instalado; hay que abrirlo y esperar a que indique **Engine running** |
+| Docker Compose | Instalado |
+| Flutter para Windows/web | Windows, Chrome y Visual Studio están disponibles |
+| Dart requerido por el proyecto | `>= 3.14.3 < 4.0.0` |
+| Android | SDK instalado, pero faltan licencias; no es necesario para probar en Windows o Chrome |
+
+El Flutter instalado inicialmente en este equipo es 3.47.0 con Dart 3.13.0 y **no puede resolver este proyecto**. Antes de ejecutar el frontend, actualiza el canal estable. El propio resolvedor recomienda Flutter 3.50.3 o posterior:
+
+```powershell
+flutter channel stable
+flutter upgrade
+flutter --version
 ```
 
-Linux / macOS
+Comprueba que la salida muestra Dart 3.14.3 o posterior. Para Android, además, ejecuta `flutter doctor --android-licenses`; para Windows o web no hace falta.
 
-```
-source venv/bin/activate
-```
+### 1. Levantar PostgreSQL y la API
 
-### 3. Instalar dependencias necesarias
+Abre Docker Desktop. Cuando aparezca **Engine running**, abre PowerShell en la raíz del repositorio:
 
-````
-pip install pyodbc reportlab ttkbootstrap pyinstaller pillow
-````
-
-### 4. Conexión con la base de datos Access
-
-La aplicación soporta:
-
-.mdb / .accdb
-
-Al iniciar, el usuario solo debe pulsar Examinar → seleccionar la base de datos → y el sistema la carga automáticamente.
-
-### 5. Generación de facturas en PDF
-
-El sistema genera PDFs profesionales con:
-
-Logotipo corporativo
-Datos del taller
-Datos del cliente
-Líneas de factura con descripción ajustada (multilínea)
-Totales, IVA, Base imponible
-Saltos de página automáticos
-
-### 6. Crear versión ejecutable (.exe)
-
-Ejecuta:
-```
-pyinstaller app.py --name "Electromecanica Luis" --noconsole --add-data "Logo.jpg;."
+```powershell
+cd C:\Users\GestinemFiscal\Electromecanica_Luis_App
+.\packaging\windows\crear-config.ps1
+docker compose up -d --build
+docker compose ps
 ```
 
-El ejecutable estará en: dist/Electromecanica Luis/Electromecanica Luis.exe
+La primera ejecución descarga PostgreSQL y construye la imagen de la API, por lo que tarda más. `docker compose ps` debe mostrar los servicios `db` y `api` activos, y `db` como `healthy`.
 
-Este .exe puede copiarse y usarse en cualquier equipo Windows.
+Comprueba la API:
 
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
 
-### 7. Licencia
+La respuesta esperada es `status = ok` y `database = ok`. La documentación interactiva queda en [Swagger](http://127.0.0.1:8000/docs).
 
-Este software es propiedad de Electromecánica Luis y la implementación técnica por Asesoría Gestinem SL. No está permitido su uso, distribución o edición sin autorización expresa.
+Si este volumen ya existía con la configuración anterior, aplica una vez la rotación
+de contraseña antes de arrancar la API. Conserva la base y su contenido:
 
-### 8. Autor
+```powershell
+.\packaging\windows\crear-config.ps1
+docker compose stop api
+docker compose up -d --wait db
+Get-Content -Raw backend/docker/actualizar-clave.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U taller -d postgres
+docker compose up -d --build api
+```
 
-Aplicación desarrollada por Asesoría Gestinem SL, Santander, Cantabria – CIF B16916967
+Si la instalación anterior tenía un certificado Verifactu y se cambió su `SECRET_KEY`,
+vuelve a subir el certificado para guardarlo con la nueva clave.
+
+### 2. Cargar datos ficticios para probar
+
+En una base recién creada:
+
+```powershell
+docker compose exec api python -m app.datos_ejemplo
+```
+
+Este comando carga clientes, vehículos, facturas y órdenes ficticias. No lo ejecutes sobre una base que quieras conservar. Para entrar en la aplicación puedes usar, por ejemplo:
+
+- Usuario: `luis`
+- Contraseña: `taller2026`
+- Rol: administrador
+
+También crea `marta`, `antonio`, `jose`, `david` y `raul` con rol empleado y la misma
+contraseña de demostración. Si prefieres una base vacía, crea el primer administrador
+con `docker compose exec api python -m app.cli crear-usuario admin "Nombre"`.
+
+### 3. Ejecutar el frontend Flutter
+
+En otra ventana de PowerShell:
+
+```powershell
+cd C:\Users\GestinemFiscal\Electromecanica_Luis_App\frontend
+flutter pub get
+flutter run -d windows
+```
+
+Para probarlo en el navegador:
+
+```powershell
+flutter run -d chrome --web-port=8080
+```
+
+La URL de desarrollo es `http://127.0.0.1:8000`. La API permite CORS para los
+orígenes web locales del puerto 8080.
+
+Flutter permite recarga en caliente mientras `flutter run` está activo. La API de Docker no monta el código como volumen ni usa `--reload`; después de modificar el backend hay que reconstruirlo:
+
+```powershell
+docker compose up -d --build api
+```
+
+### 4. Parar o reiniciar el entorno
+
+Parar los contenedores conservando la base de datos:
+
+```powershell
+docker compose down
+```
+
+Volver a arrancar:
+
+```powershell
+docker compose up -d
+```
+
+Para ver errores:
+
+```powershell
+docker compose logs -f api
+docker compose logs -f db
+```
+
+Solo si quieres **borrar toda la base local** y empezar de cero:
+
+```powershell
+docker compose down -v
+```
+
+`-v` elimina el volumen de PostgreSQL y sus datos; no se puede deshacer.
+
+## Comprobaciones de calidad
+
+### Backend
+
+La imagen normal excluye `tests/`, por lo que `docker compose exec api pytest` no encuentra pruebas. Desde la raíz, esta orden monta el código y ejecuta la suite contra la base aislada `taller_test`:
+
+```powershell
+docker compose run --rm --build -v "${PWD}\backend:/app:ro" api sh scripts/test-docker.sh
+```
+
+### Frontend
+
+Después de actualizar Flutter y ejecutar `flutter pub get`:
+
+```powershell
+cd frontend
+flutter analyze
+flutter test
+```
+
+## Advertencias del entorno de desarrollo
+
+Docker Compose usa las claves generadas en el `.env` de la raíz, ignorado por Git.
+PostgreSQL queda en la red privada de Docker. La API solo se publica en
+`127.0.0.1:8000`. La base de ejemplo se reserva para pruebas con datos ficticios.
+
+## Aplicación antigua de consulta (Tkinter + Access)
+
+Esta aplicación solo es necesaria si quieres probar el programa legacy de la raíz. Requiere Windows, Python 3.10+ y el controlador ODBC **Microsoft Access Driver (`*.mdb`, `*.accdb`)** de la misma arquitectura que Python.
+
+En este equipo el antiguo directorio `venv` referencia una instalación de Python 3.13 que ya no existe, y no se ha detectado el controlador de Access. Crea un entorno nuevo en vez de reutilizarlo:
+
+```powershell
+cd C:\Users\GestinemFiscal\Electromecanica_Luis_App
+python -m venv .venv-legacy
+.\.venv-legacy\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install pyodbc reportlab ttkbootstrap pillow pyinstaller
+python app.py
+```
+
+Ejecuta siempre `python app.py` desde la raíz: `config.json` se lee y se escribe respecto al directorio actual. Al abrir la interfaz, selecciona una base `.mdb` o `.accdb`.
+
+Para generar el ejecutable usa la especificación incluida, que ya incorpora el recurso correcto `logo.png`:
+
+```powershell
+pyinstaller "Electromecanica Luis.spec"
+```
+
+El resultado queda en `dist\Electromecanica Luis\Electromecanica Luis.exe`.
+
+## Estructura principal
+
+```text
+backend/             API FastAPI, modelos, migraciones y tests
+frontend/            Aplicación Flutter para Windows, web y Android
+docs/                Documentación funcional de Verifactu
+docker-compose.yml   PostgreSQL y API para desarrollo
+app.py, db.py, ui/   Aplicación antigua de consulta de Access
+```
+
+## Licencia y autoría
+
+Software propiedad de Electromecánica Luis, con implementación técnica de Asesoría Gestinem SL (Santander, Cantabria; CIF B16916967). No está permitido su uso, distribución o edición sin autorización expresa.

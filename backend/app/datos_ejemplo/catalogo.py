@@ -74,12 +74,12 @@ TALLER = {
 
 # usuario, nombre, rol, categoría del empleado (None = sin ficha de empleado), coste hora
 PLANTILLA = (
-    ("luis", "Luis Moreno Gil", "gerente", "Gerente", D("30.00")),
-    ("marta", "Marta Ruiz Domínguez", "recepcion", "Administrativa", None),
-    ("antonio", "Antonio Navarro Ortega", "jefe_taller", "Jefe de taller", D("24.00")),
-    ("jose", "José Ramos Castillo", "mecanico", "Oficial 1ª mecánico", D("19.50")),
-    ("david", "David Medina Serrano", "mecanico", "Oficial 1ª electricista", D("19.50")),
-    ("raul", "Raúl Garrido Santos", "mecanico", "Oficial 2ª mecánico", D("17.00")),
+    ("luis", "Luis Moreno Gil", "admin", "Gerente", D("30.00")),
+    ("marta", "Marta Ruiz Domínguez", "empleado", "Administrativa", None),
+    ("antonio", "Antonio Navarro Ortega", "empleado", "Jefe de taller", D("24.00")),
+    ("jose", "José Ramos Castillo", "empleado", "Oficial 1ª mecánico", D("19.50")),
+    ("david", "David Medina Serrano", "empleado", "Oficial 1ª electricista", D("19.50")),
+    ("raul", "Raúl Garrido Santos", "empleado", "Oficial 2ª mecánico", D("17.00")),
 )
 CLAVE_DEMO = "taller2026"
 

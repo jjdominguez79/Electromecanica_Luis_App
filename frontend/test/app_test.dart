@@ -35,7 +35,7 @@ MockClient _api(String rol) => MockClient((request) async {
       'nombre': 'Usuario Prueba',
       'rol': rol,
       'activo': true,
-      'empleado_id': rol == 'mecanico' ? 7 : null,
+      'empleado_id': rol == 'empleado' ? 7 : null,
     }),
     '/api/v1/recepciones' => _json(
       _pagina([
@@ -73,39 +73,43 @@ void main() {
   testWidgets('login fallido muestra el error', (tester) async {
     await tester.pumpWidget(
       TallerApp(
-        api: ApiClient(httpClient: _api('gerente'), baseUrl: 'http://api'),
+        api: ApiClient(httpClient: _api('admin'), baseUrl: 'http://api'),
       ),
     );
     await _entrar(tester, 'mala');
     expect(find.text('Usuario o contraseña incorrectos'), findsOneWidget);
   });
 
-  testWidgets('recepción ve los vehículos en el taller', (tester) async {
+  testWidgets('el administrador ve recepción y gestión de usuarios', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       TallerApp(
-        api: ApiClient(httpClient: _api('recepcion'), baseUrl: 'http://api'),
+        api: ApiClient(httpClient: _api('admin'), baseUrl: 'http://api'),
       ),
     );
     await _entrar(tester, 'buena');
     expect(find.text('1234BCD · Seat León'), findsOneWidget);
     expect(find.text('Facturas'), findsOneWidget);
+    expect(find.text('Usuarios'), findsOneWidget);
   });
 
-  testWidgets('el mecánico solo ve sus trabajos', (tester) async {
+  testWidgets('el empleado solo ve sus trabajos', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       TallerApp(
-        api: ApiClient(httpClient: _api('mecanico'), baseUrl: 'http://api'),
+        api: ApiClient(httpClient: _api('empleado'), baseUrl: 'http://api'),
       ),
     );
     await _entrar(tester, 'buena');
     expect(find.text('Mis trabajos'), findsOneWidget);
     expect(find.text('Recepción'), findsNothing);
     expect(find.text('Facturas'), findsNothing);
+    expect(find.text('Usuarios'), findsNothing);
   });
 }

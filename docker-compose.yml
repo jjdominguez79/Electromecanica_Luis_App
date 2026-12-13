@@ -6,10 +6,8 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: taller
-      POSTGRES_PASSWORD: taller
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta packaging/windows/crear-config.ps1}
       POSTGRES_DB: taller
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
@@ -22,10 +20,12 @@ services:
   api:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://taller:taller@db:5432/taller
-      CORS_ORIGINS: '["*"]'
+      DATABASE_URL: postgresql+psycopg://taller:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db:5432/taller
+      SECRET_KEY: ${SECRET_KEY:?Falta SECRET_KEY}
+      CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+      VERIFACTU_ENVIO_AUTOMATICO: "false"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy

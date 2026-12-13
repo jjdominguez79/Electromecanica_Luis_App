@@ -113,6 +113,18 @@ class ApiClient {
 
   void cerrarSesion() => token = null;
 
+  Future<List<Usuario>> usuarios() async => [
+    for (final u in await _getList('/usuarios'))
+      Usuario.fromJson(u as Map<String, dynamic>),
+  ];
+
+  Future<Usuario> guardarUsuario(Map<String, dynamic> datos, {int? id}) async =>
+      Usuario.fromJson(
+        await (id == null
+            ? _post('/usuarios', datos)
+            : _patch('/usuarios/$id', datos)),
+      );
+
   Future<List<Empleado>> empleados() async => [
     for (final e in await _getList('/empleados'))
       Empleado.fromJson(e as Map<String, dynamic>),

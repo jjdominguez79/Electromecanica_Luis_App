@@ -1,4 +1,7 @@
 .env
 __pycache__/
 .pytest_cache/
+.venv/
+backups/
+informes/
 tests/

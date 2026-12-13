@@ -9,7 +9,7 @@ import 'editor_lineas.dart';
 import 'factura_screen.dart';
 import 'presupuesto_screen.dart';
 
-/// Ficha de la orden de reparación. El mecánico la ve sin precios y solo
+/// Ficha de la orden de reparación. El empleado la ve sin precios y solo
 /// puede fichar y cambiar el estado de sus tareas.
 class OrdenScreen extends StatefulWidget {
   const OrdenScreen({
@@ -32,8 +32,8 @@ class _OrdenScreenState extends State<OrdenScreen> {
   List<Empleado> _empleados = [];
   Usuario? _yo;
 
-  bool get _esMecanico => _yo?.esMecanico ?? false;
-  bool get _esOficina => _yo?.esOficina ?? false;
+  bool get _esEmpleado => _yo?.esEmpleado ?? false;
+  bool get _esAdmin => _yo?.esAdmin ?? false;
 
   @override
   void initState() {
@@ -42,14 +42,14 @@ class _OrdenScreenState extends State<OrdenScreen> {
   }
 
   Future<void> _cargar() async {
-    final datos = await ejecutar(
-      context,
-      () async => (
+    final datos = await ejecutar(context, () async {
+      final yo = widget.usuario ?? await widget.api.yo();
+      return (
         await widget.api.orden(widget.id),
-        await widget.api.empleados(),
-        widget.usuario ?? await widget.api.yo(),
-      ),
-    );
+        yo.esAdmin ? await widget.api.empleados() : <Empleado>[],
+        yo,
+      );
+    });
     if (datos != null && mounted) {
       setState(() {
         _o = datos.$1;
@@ -68,9 +68,10 @@ class _OrdenScreenState extends State<OrdenScreen> {
     }
   }
 
-  String _nombreEmpleado(int? id) =>
-      _empleados.where((e) => e.id == id).map((e) => e.nombre).firstOrNull ??
-      'Sin asignar';
+  String _nombreEmpleado(int? id) => id != null && id == _yo?.empleadoId
+      ? _yo!.nombre
+      : _empleados.where((e) => e.id == id).map((e) => e.nombre).firstOrNull ??
+            'Sin asignar';
 
   Future<void> _entregar(Orden o) async {
     final km = TextEditingController();
@@ -256,13 +257,13 @@ class _OrdenScreenState extends State<OrdenScreen> {
   }
 
   List<Widget> _accionesEstado(Orden o) => [
-    if (_esOficina && o.facturable)
+    if (_esAdmin && o.facturable)
       FilledButton.icon(
         onPressed: () => _facturar(o),
         icon: const Icon(Icons.receipt_long),
         label: const Text('Facturar'),
       ),
-    if (_esOficina && o.estado == 'facturada' && o.entrega == null)
+    if (_esAdmin && o.estado == 'facturada' && o.entrega == null)
       FilledButton.icon(
         onPressed: () => _entregar(o),
         icon: const Icon(Icons.key),
@@ -318,13 +319,13 @@ class _OrdenScreenState extends State<OrdenScreen> {
         boton('espera_piezas', 'Esperando piezas', Icons.hourglass_top),
       ],
       'terminada' => [
-        if (_esOficina && o.avisoRecogida == null)
+        if (_esAdmin && o.avisoRecogida == null)
           FilledButton.icon(
             onPressed: () => _hacer(() => widget.api.avisoRecogida(o.id)),
             icon: const Icon(Icons.notifications_active),
             label: const Text('Avisado para recoger'),
           ),
-        if (_esOficina)
+        if (_esAdmin)
           FilledButton.icon(
             onPressed: () => _entregar(o),
             icon: const Icon(Icons.key),
@@ -381,10 +382,11 @@ class _OrdenScreenState extends State<OrdenScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Dato(
-                  'Cliente',
-                  '${o.nombreCliente} · ${o.telefonoCliente ?? ''}',
-                ),
+                if (_esAdmin)
+                  Dato(
+                    'Cliente',
+                    '${o.nombreCliente} · ${o.telefonoCliente ?? ''}',
+                  ),
                 Dato(
                   'Vehículo',
                   '${o.matricula} · ${o.descripcionVehiculo ?? ''}',
@@ -393,13 +395,13 @@ class _OrdenScreenState extends State<OrdenScreen> {
                 Dato('Entrega prevista', fechaOpc(o.fechaPrevista)),
                 Dato('Trabajo solicitado', o.trabajoSolicitado),
                 Dato('Diagnóstico', o.diagnostico),
-                if (!_esMecanico)
+                if (!_esEmpleado)
                   Dato('Jefe de taller', _nombreEmpleado(o.jefeTallerId)),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _esMecanico ? [] : _accionesEstado(o),
+                  children: _esEmpleado ? [] : _accionesEstado(o),
                 ),
                 const Divider(height: 32),
                 Row(
@@ -409,7 +411,7 @@ class _OrdenScreenState extends State<OrdenScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const Spacer(),
-                    if (o.editable && !_esMecanico)
+                    if (o.editable && !_esEmpleado)
                       TextButton.icon(
                         onPressed: () => _nuevaTarea(o),
                         icon: const Icon(Icons.add),
@@ -434,7 +436,7 @@ class _OrdenScreenState extends State<OrdenScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const Spacer(),
-                    if (o.editable && !_esMecanico) ...[
+                    if (o.editable && !_esEmpleado) ...[
                       TextButton.icon(
                         onPressed: () => _anadirLineas(o),
                         icon: const Icon(Icons.add),
@@ -455,9 +457,9 @@ class _OrdenScreenState extends State<OrdenScreen> {
                     subtitle: Text(
                       '${l.tipoTexto} · ${l.cantidad}${l.codigo == null ? '' : ' · ${l.codigo}'}',
                     ),
-                    trailing: _esMecanico ? null : Text(eurosOpc(l.importe)),
+                    trailing: _esEmpleado ? null : Text(eurosOpc(l.importe)),
                   ),
-                if (!_esMecanico && o.total != null)
+                if (!_esEmpleado && o.total != null)
                   Align(
                     alignment: Alignment.centerRight,
                     child: Text(
@@ -548,12 +550,12 @@ class _TareaTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final esMecanico = yo?.esMecanico ?? false;
+    final esEmpleado = yo?.esEmpleado ?? false;
     final mia = yo?.empleadoId != null && yo?.empleadoId == tarea.empleadoId;
     final abierta = tarea.parteAbierta;
     final puedeFichar =
         orden.estado == 'en_curso' &&
-        (mia || !esMecanico) &&
+        (mia || !esEmpleado) &&
         yo?.empleadoId != null;
     final previstas = tarea.horasPrevistas == null
         ? ''
@@ -565,7 +567,7 @@ class _TareaTile extends StatelessWidget {
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (esMecanico)
+            if (esEmpleado)
               Text(
                 empleados
                         .where((e) => e.id == tarea.empleadoId)
@@ -617,7 +619,7 @@ class _TareaTile extends StatelessWidget {
                 onPressed: () =>
                     _hacer(context, () => api.ficharInicio(orden.id, tarea.id)),
               ),
-            if (abierta != null && (mia || !esMecanico))
+            if (abierta != null && (mia || !esEmpleado))
               IconButton(
                 tooltip: 'Parar (cerrar fichaje)',
                 icon: const Icon(Icons.stop_circle, color: Colors.red),
@@ -626,7 +628,7 @@ class _TareaTile extends StatelessWidget {
                   () => api.ficharFin(orden.id, tarea.id, abierta.id),
                 ),
               ),
-            if ((mia || !esMecanico) &&
+            if ((mia || !esEmpleado) &&
                 orden.editable &&
                 tarea.estado != 'terminada')
               IconButton(

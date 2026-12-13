@@ -1,6 +1,6 @@
 /// URL base de la API. Se puede cambiar al compilar:
-///   flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000
+///   flutter build windows --dart-define=API_BASE_URL=http://127.0.0.1:8765
 const String apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://localhost:8000',
+  defaultValue: 'http://127.0.0.1:8000',
 );

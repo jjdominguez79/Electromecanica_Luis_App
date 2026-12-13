@@ -33,13 +33,18 @@ async def ciclo_de_vida(_: FastAPI):
         trabajador.parar()
 
 
-app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=ciclo_de_vida)
+app = FastAPI(
+    title=settings.app_name,
+    version="0.3.0",
+    lifespan=ciclo_de_vida,
+    openapi_url="/openapi.json" if settings.api_docs else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(health.router)

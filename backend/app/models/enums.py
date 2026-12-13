@@ -5,10 +5,8 @@ from enum import StrEnum
 
 
 class Rol(StrEnum):
-    GERENTE = "gerente"
-    RECEPCION = "recepcion"
-    JEFE_TALLER = "jefe_taller"
-    MECANICO = "mecanico"
+    ADMIN = "admin"
+    EMPLEADO = "empleado"
 
 
 class TipoCliente(StrEnum):

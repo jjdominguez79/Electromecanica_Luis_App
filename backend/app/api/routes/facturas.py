@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import oficina
+from app.api.deps import solo_admin
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import Cobro, Factura, Usuario
@@ -53,7 +53,7 @@ def factura_read(db: Session, f: Factura) -> FacturaRead:
     )
 
 
-@router.get("", response_model=Page[FacturaResumen], dependencies=[Depends(oficina)])
+@router.get("", response_model=Page[FacturaResumen], dependencies=[Depends(solo_admin)])
 def listar_facturas(
     cliente: str | None = Query(None, description="Nombre o NIF del cliente (parcial)"),
     cliente_id: int | None = None,
@@ -104,12 +104,12 @@ def listar_facturas(
     return Page(items=items, total=total or 0, limit=limit, offset=offset)
 
 
-@router.get("/{factura_id}", response_model=FacturaRead, dependencies=[Depends(oficina)])
+@router.get("/{factura_id}", response_model=FacturaRead, dependencies=[Depends(solo_admin)])
 def obtener_factura(factura_id: int, db: Session = Depends(get_db)):
     return factura_read(db, cargar(db, factura_id))
 
 
-@router.get("/{factura_id}/pdf", response_class=Response, dependencies=[Depends(oficina)])
+@router.get("/{factura_id}/pdf", response_class=Response, dependencies=[Depends(solo_admin)])
 def pdf_factura(factura_id: int, db: Session = Depends(get_db)):
     f = cargar(db, factura_id)
     conf = obtener_configuracion(db)
@@ -120,7 +120,7 @@ def pdf_factura(factura_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{factura_id}/rectificativa", response_model=FacturaRead, status_code=status.HTTP_201_CREATED)
 def emitir_rectificativa(
-    factura_id: int, datos: RectificativaIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)
+    factura_id: int, datos: RectificativaIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
     original = cargar(db, factura_id)
     r = facturacion.rectificar(db, original, datos, obtener_configuracion(db), yo)
@@ -131,7 +131,7 @@ def emitir_rectificativa(
 
 
 @router.post("/{factura_id}/cobros", response_model=FacturaRead, status_code=status.HTTP_201_CREATED)
-def cobrar(factura_id: int, datos: CobroIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def cobrar(factura_id: int, datos: CobroIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     f = cargar(db, factura_id)
     cobro = svc_cobros.registrar_cobro(db, f, datos, yo)
     registrar(db, yo, "cobro", cobro.id, "alta", {"factura": f.codigo, "importe": str(cobro.importe), "medio": cobro.medio})
@@ -140,7 +140,7 @@ def cobrar(factura_id: int, datos: CobroIn, db: Session = Depends(get_db), yo: U
     return factura_read(db, cargar(db, factura_id))
 
 
-@router_cobros.get("", response_model=list[CobroRead], dependencies=[Depends(oficina)])
+@router_cobros.get("", response_model=list[CobroRead], dependencies=[Depends(solo_admin)])
 def listar_cobros(desde: date | None = None, hasta: date | None = None, db: Session = Depends(get_db)):
     stmt = select(Cobro).order_by(Cobro.fecha.desc(), Cobro.id.desc()).limit(500)
     if desde:
@@ -151,7 +151,7 @@ def listar_cobros(desde: date | None = None, hasta: date | None = None, db: Sess
 
 
 @router_cobros.delete("/{cobro_id}", response_model=CobroRead)
-def anular_cobro(cobro_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def anular_cobro(cobro_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     cobro = db.get(Cobro, cobro_id)
     if cobro is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cobro no encontrado")

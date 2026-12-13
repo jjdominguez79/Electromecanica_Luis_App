@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.api.deps import solo_gerente, usuario_actual
+from app.api.deps import solo_admin
 from app.db.session import get_db
 from app.models import Festivo
 from app.models.enums import AmbitoFestivo
@@ -32,7 +32,7 @@ class CargarIn(BaseModel):
     anio: int
 
 
-@router.get("", response_model=list[FestivoRead], dependencies=[Depends(usuario_actual)])
+@router.get("", response_model=list[FestivoRead], dependencies=[Depends(solo_admin)])
 def listar(anio: int | None = Query(None), db: Session = Depends(get_db)):
     stmt = select(Festivo).order_by(Festivo.fecha)
     if anio:
@@ -40,12 +40,12 @@ def listar(anio: int | None = Query(None), db: Session = Depends(get_db)):
     return db.scalars(stmt).all()
 
 
-@router.get("/predefinidos", dependencies=[Depends(usuario_actual)])
+@router.get("/predefinidos", dependencies=[Depends(solo_admin)])
 def predefinidos() -> list[dict]:
     return [{"comunidad": c, "anio": a} for c, a in sorted(CALENDARIOS)]
 
 
-@router.post("", response_model=FestivoRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(solo_gerente)])
+@router.post("", response_model=FestivoRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(solo_admin)])
 def crear(datos: FestivoIn, db: Session = Depends(get_db)):
     if db.scalar(select(Festivo.id).where(Festivo.fecha == datos.fecha)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Esa fecha ya es festivo")
@@ -56,7 +56,7 @@ def crear(datos: FestivoIn, db: Session = Depends(get_db)):
     return f
 
 
-@router.post("/cargar", response_model=list[FestivoRead], dependencies=[Depends(solo_gerente)])
+@router.post("/cargar", response_model=list[FestivoRead], dependencies=[Depends(solo_admin)])
 def cargar(datos: CargarIn, db: Session = Depends(get_db)):
     """Carga el calendario oficial de una comunidad y año (no pisa festivos ya dados de alta)."""
     lista = CALENDARIOS.get((datos.comunidad, datos.anio))
@@ -72,7 +72,7 @@ def cargar(datos: CargarIn, db: Session = Depends(get_db)):
     return listar(datos.anio, db)
 
 
-@router.delete("/{festivo_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(solo_gerente)])
+@router.delete("/{festivo_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(solo_admin)])
 def borrar(festivo_id: int, db: Session = Depends(get_db)):
     f = db.get(Festivo, festivo_id)
     if f is None:

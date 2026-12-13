@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import oficina, solo_gerente, usuario_actual
+from app.api.deps import solo_admin
 from app.api.routes.sistema import obtener_configuracion
 from app.db.session import get_db
 from app.models import EnvioVerifactu, RegistroFacturacion, Usuario
@@ -58,7 +58,7 @@ class EstadoVerifactu(BaseModel):
     obligacion: dict
 
 
-@router.get("/estado", response_model=EstadoVerifactu, dependencies=[Depends(oficina)])
+@router.get("/estado", response_model=EstadoVerifactu, dependencies=[Depends(solo_admin)])
 def estado(db: Session = Depends(get_db)):
     conf = obtener_configuracion(db)
     contar = lambda e: db.scalar(  # noqa: E731
@@ -90,7 +90,7 @@ class DeclaracionRead(BaseModel):
     texto: str
 
 
-@router.get("/declaracion", response_model=DeclaracionRead, dependencies=[Depends(usuario_actual)])
+@router.get("/declaracion", response_model=DeclaracionRead, dependencies=[Depends(solo_admin)])
 def declaracion_responsable():
     """Declaración responsable del productor, accesible desde la propia aplicación."""
     return DeclaracionRead(
@@ -100,7 +100,7 @@ def declaracion_responsable():
     )
 
 
-@router.get("/registros", response_model=Page[RegistroVerifactuRead], dependencies=[Depends(oficina)])
+@router.get("/registros", response_model=Page[RegistroVerifactuRead], dependencies=[Depends(solo_admin)])
 def registros(
     estado: EstadoRegistro | None = None,
     limit: int = Query(50, ge=1, le=500),
@@ -116,7 +116,7 @@ def registros(
 
 
 @router.post("/enviar", response_model=EstadoVerifactu)
-def enviar(db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def enviar(db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     """Envía ya los pendientes si el control de flujo de la AEAT lo permite."""
     try:
         envio = svc.enviar_pendientes(db)
@@ -129,7 +129,7 @@ def enviar(db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
 
 
 @router.post("/registros/{registro_id}/subsanar", response_model=RegistroVerifactuRead)
-def subsanar(registro_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def subsanar(registro_id: int, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     r = db.get(RegistroFacturacion, registro_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Registro no encontrado")
@@ -148,7 +148,7 @@ async def subir_certificado(
     fichero: UploadFile = File(..., description="Certificado .p12 o .pfx"),
     clave: str = Form(""),
     db: Session = Depends(get_db),
-    yo: Usuario = Depends(solo_gerente),
+    yo: Usuario = Depends(solo_admin),
 ):
     contenido = await fichero.read()
     if len(contenido) > 100_000:
@@ -169,7 +169,7 @@ async def subir_certificado(
 
 
 @router.delete("/certificado", response_model=EstadoVerifactu)
-def quitar_certificado(db: Session = Depends(get_db), yo: Usuario = Depends(solo_gerente)):
+def quitar_certificado(db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     conf = obtener_configuracion(db)
     if svc.vigente(conf):
         raise HTTPException(status.HTTP_409_CONFLICT, "Verifactu está activo: no se puede quitar el certificado")

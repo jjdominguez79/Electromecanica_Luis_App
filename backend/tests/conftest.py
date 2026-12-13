@@ -12,6 +12,7 @@ TEST_DATABASE_URL = os.environ.get(
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["VERIFACTU_ENVIO_AUTOMATICO"] = "false"
+os.environ["SECRET_KEY"] = os.urandom(32).hex()
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -90,8 +91,8 @@ def anonimo():
 
 @pytest.fixture
 def client():
-    """Cliente autenticado como gerente (acceso completo)."""
-    return cliente_con_rol("gerente", "gerente")
+    """Cliente autenticado como administrador."""
+    return cliente_con_rol("admin", "admin")
 
 
 @pytest.fixture

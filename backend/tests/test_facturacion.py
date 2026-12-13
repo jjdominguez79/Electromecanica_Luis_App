@@ -207,14 +207,13 @@ def test_proteccion_en_base_de_datos(client):
         conn.execute(text(f"UPDATE facturas SET importe_cobrado = 0 WHERE id = {f['id']}"))
 
 
-def test_mecanico_no_factura_ni_cobra(client):
+def test_empleado_no_factura_ni_cobra(client):
     preparar_empresa(client)
     orden_id = orden_terminada(client)
-    mec = cliente_con_rol("mec", "mecanico", empleado="Pepe")
+    mec = cliente_con_rol("mec", "empleado", empleado="Pepe")
     assert mec.post(f"{API}/ordenes/{orden_id}/facturar", json={}).status_code == 403
     assert mec.get(f"{API}/caja/actual").status_code == 403
-    assert "facturas" in mec.get(f"{API}/ordenes/{orden_id}").json()
-    assert mec.get(f"{API}/ordenes/{orden_id}").json()["facturas"] == []
+    assert mec.get(f"{API}/ordenes/{orden_id}").status_code == 404
 
 
 def test_festivos_en_plazos(client):

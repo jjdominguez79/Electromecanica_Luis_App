@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import solo_gerente, usuario_actual
+from app.api.deps import solo_admin, usuario_actual
 from app.core.security import crear_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models import ConfiguracionTaller, Empleado, RegistroFacturacion, Usuario
@@ -24,7 +24,7 @@ from app.schemas.sistema import (
     UsuarioRead,
     UsuarioUpdate,
 )
-from app.models.enums import EstadoRegistro, FormaJuridica, RegimenIva, TributacionRenta
+from app.models.enums import EstadoRegistro, FormaJuridica, RegimenIva, Rol, TributacionRenta
 from app.services import nif as nifs
 from app.services.auditoria import registrar
 from app.verifactu import servicio as verifactu
@@ -57,20 +57,39 @@ def yo(usuario: Usuario = Depends(usuario_actual)):
     return _usuario_read(usuario)
 
 
-# --- Usuarios (solo gerente) ---
+# --- Usuarios ---
 
 
-@router.get("/usuarios", response_model=list[UsuarioRead], dependencies=[Depends(solo_gerente)])
+def _vincular_empleado(db: Session, usuario: Usuario, empleado_id: int | None) -> None:
+    if empleado_id is None:
+        if usuario.rol == Rol.EMPLEADO and usuario.empleado is None:
+            usuario.empleado = Empleado(nombre=usuario.nombre)
+        return
+    empleado = db.get(Empleado, empleado_id, with_for_update=True)
+    if empleado is None or not empleado.activo:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "La ficha de empleado no está activa o no existe")
+    if empleado.usuario_id is not None and empleado.usuario_id != usuario.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La ficha ya está vinculada a otro usuario")
+    if usuario.empleado is not None and usuario.empleado.id != empleado.id:
+        usuario.empleado = None
+        db.flush()
+    usuario.empleado = empleado
+
+
+@router.get("/usuarios", response_model=list[UsuarioRead], dependencies=[Depends(solo_admin)])
 def listar_usuarios(db: Session = Depends(get_db)):
     return [_usuario_read(u) for u in db.scalars(select(Usuario).order_by(Usuario.username))]
 
 
 @router.post("/usuarios", response_model=UsuarioRead, status_code=status.HTTP_201_CREATED)
 def crear_usuario(
-    datos: UsuarioCreate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_gerente)
+    datos: UsuarioCreate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
+    username = datos.username.strip().lower()
+    if len(username) < 3:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El usuario debe tener al menos 3 caracteres")
     usuario = Usuario(
-        username=datos.username.strip().lower(),
+        username=username,
         nombre=datos.nombre,
         rol=datos.rol.value,
         activo=datos.activo,
@@ -82,6 +101,7 @@ def crear_usuario(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe ese nombre de usuario")
+    _vincular_empleado(db, usuario, datos.empleado_id)
     registrar(db, yo, "usuario", usuario.id, "alta", {"rol": usuario.rol})
     db.commit()
     return _usuario_read(usuario)
@@ -92,16 +112,28 @@ def actualizar_usuario(
     usuario_id: int,
     datos: UsuarioUpdate,
     db: Session = Depends(get_db),
-    yo: Usuario = Depends(solo_gerente),
+    yo: Usuario = Depends(solo_admin),
 ):
+    # Serializa cambios de permisos entre administradores y vuelve a comprobar al actor.
+    admins = db.scalars(
+        select(Usuario).where(Usuario.rol == Rol.ADMIN, Usuario.activo)
+        .order_by(Usuario.id).with_for_update().execution_options(populate_existing=True)
+    ).all()
+    if not any(admin.id == yo.id for admin in admins):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Se requiere un administrador activo")
     usuario = db.get(Usuario, usuario_id)
     if usuario is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
-    cambios = datos.model_dump(exclude_unset=True)
-    if "password" in cambios:
-        usuario.password_hash = hash_password(cambios.pop("password"))
+    cambios = datos.model_dump(exclude_none=True)
+    if usuario.id == yo.id and (cambios.get("activo") is False or cambios.get("rol", Rol.ADMIN) != Rol.ADMIN):
+        raise HTTPException(status.HTTP_409_CONFLICT, "No puedes desactivar ni retirar tu propio acceso de administrador")
+    password = cambios.pop("password", None)
+    if password is not None:
+        usuario.password_hash = hash_password(password)
+    empleado_id = cambios.pop("empleado_id", None)
     for campo, valor in cambios.items():
         setattr(usuario, campo, valor.value if hasattr(valor, "value") else valor)
+    _vincular_empleado(db, usuario, empleado_id)
     registrar(db, yo, "usuario", usuario.id, "modificacion", {"campos": sorted(datos.model_fields_set)})
     db.commit()
     return _usuario_read(usuario)
@@ -110,7 +142,7 @@ def actualizar_usuario(
 # --- Empleados ---
 
 
-@router.get("/empleados", response_model=list[EmpleadoRead], dependencies=[Depends(usuario_actual)])
+@router.get("/empleados", response_model=list[EmpleadoRead], dependencies=[Depends(solo_admin)])
 def listar_empleados(solo_activos: bool = True, db: Session = Depends(get_db)):
     stmt = select(Empleado).order_by(Empleado.nombre)
     if solo_activos:
@@ -122,7 +154,7 @@ def listar_empleados(solo_activos: bool = True, db: Session = Depends(get_db)):
     "/empleados",
     response_model=EmpleadoRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(solo_gerente)],
+    dependencies=[Depends(solo_admin)],
 )
 def crear_empleado(datos: EmpleadoBase, db: Session = Depends(get_db)):
     empleado = Empleado(**datos.model_dump())
@@ -135,7 +167,7 @@ def crear_empleado(datos: EmpleadoBase, db: Session = Depends(get_db)):
     return empleado
 
 
-@router.patch("/empleados/{empleado_id}", response_model=EmpleadoRead, dependencies=[Depends(solo_gerente)])
+@router.patch("/empleados/{empleado_id}", response_model=EmpleadoRead, dependencies=[Depends(solo_admin)])
 def actualizar_empleado(empleado_id: int, datos: EmpleadoUpdate, db: Session = Depends(get_db)):
     empleado = db.get(Empleado, empleado_id)
     if empleado is None:
@@ -185,14 +217,14 @@ def obtener_configuracion(db: Session) -> ConfiguracionTaller:
     return conf
 
 
-@router.get("/configuracion", response_model=ConfiguracionRead, dependencies=[Depends(usuario_actual)])
+@router.get("/configuracion", response_model=ConfiguracionRead, dependencies=[Depends(solo_admin)])
 def ver_configuracion(db: Session = Depends(get_db)):
     return obtener_configuracion(db)
 
 
 @router.patch("/configuracion", response_model=ConfiguracionRead)
 def actualizar_configuracion(
-    datos: ConfiguracionUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_gerente)
+    datos: ConfiguracionUpdate, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)
 ):
     conf = obtener_configuracion(db)
     cambios = datos.model_dump(exclude_unset=True)

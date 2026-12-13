@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.api.deps import usuario_actual
+from app.api.deps import solo_admin
 from app.models import Cliente, Factura, OrdenReparacion, Recepcion, Vehiculo
 from app.schemas.common import Page
 from app.services.taller import cambiar_titular
@@ -19,7 +19,7 @@ from app.schemas.vehiculo import (
     normalizar_matricula,
 )
 
-router = APIRouter(prefix="/vehiculos", tags=["vehiculos"], dependencies=[Depends(usuario_actual)])
+router = APIRouter(prefix="/vehiculos", tags=["vehiculos"], dependencies=[Depends(solo_admin)])
 
 
 def _get_or_404(db: Session, vehiculo_id: int) -> Vehiculo:

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import oficina
+from app.api.deps import solo_admin
 from app.db.session import get_db
 from app.models import SesionCaja, Usuario
 from app.schemas.factura import (
@@ -15,7 +15,7 @@ from app.schemas.factura import (
 from app.services import cobros as svc
 from app.services.auditoria import registrar
 
-router = APIRouter(prefix="/caja", tags=["cobros y caja"], dependencies=[Depends(oficina)])
+router = APIRouter(prefix="/caja", tags=["cobros y caja"], dependencies=[Depends(solo_admin)])
 
 
 def _read(db: Session, sesion: SesionCaja) -> SesionCajaRead:
@@ -33,7 +33,7 @@ def caja_actual(db: Session = Depends(get_db)):
 
 
 @router.post("/abrir", response_model=SesionCajaRead, status_code=status.HTTP_201_CREATED)
-def abrir(datos: AbrirCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def abrir(datos: AbrirCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     sesion = svc.abrir_caja(db, datos.saldo_inicial, yo)
     registrar(db, yo, "caja", sesion.id, "apertura", {"saldo_inicial": str(sesion.saldo_inicial)})
     db.commit()
@@ -41,14 +41,14 @@ def abrir(datos: AbrirCajaIn, db: Session = Depends(get_db), yo: Usuario = Depen
 
 
 @router.post("/movimientos", response_model=SesionCajaRead, status_code=status.HTTP_201_CREATED)
-def movimiento(datos: MovimientoCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def movimiento(datos: MovimientoCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     m = svc.movimiento_manual(db, datos.tipo, datos.concepto, datos.importe, yo)
     db.commit()
     return _read(db, m.sesion)
 
 
 @router.post("/cerrar", response_model=SesionCajaRead)
-def cerrar(datos: CerrarCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(oficina)):
+def cerrar(datos: CerrarCajaIn, db: Session = Depends(get_db), yo: Usuario = Depends(solo_admin)):
     sesion = svc.cerrar_caja(db, datos.saldo_contado, datos.observaciones, yo)
     registrar(db, yo, "caja", sesion.id, "cierre", {"contado": str(sesion.saldo_contado), "descuadre": str(sesion.descuadre)})
     db.commit()
