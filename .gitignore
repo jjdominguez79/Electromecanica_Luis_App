@@ -6,43 +6,80 @@ __pycache__/
 *.pdb
 *.egg-info/
 *.log
+.pytest_cache/
 
 # Entornos virtuales
 venv/
 env/
 .venv/
+.venv-*/
 
 # Configuración de IDE
 .vscode/
 .idea/
 
-# --- PyInstaller ---
+# --- Configuración local y credenciales ---
+.env
+.env.*
+.env-*
+!.env.example
+!.env.*.example
+/config.json
+.netrc
+.pypirc
+.aws/
+.ssh/
+credentials.json
+secrets.json
+secrets/
+local.properties
+key.properties
+
+# --- Certificados y claves ---
+*.p12
+*.pfx
+*.pem
+*.key
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+id_ecdsa
+
+# --- Compilación y distribución ---
 /build/
 /dist/
 /*.spec
+*.exe
+*.msi
+*.dll
 
-# --- Archivos de base de datos ---
+# --- Bases de datos y copias de seguridad ---
 *.mdb
 *.accdb
-
-# Si quieres subir la BBDD al repo, comenta lo anterior.
-# Pero lo normal es NO subirla.
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-wal
+*.db-shm
+*.db-journal
+*.dump
+*.pgdump
+*.backup
+*.bak
+backups/
+/backend/informes/
 
 # --- Archivos generados ---
 *.pdf
 *.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
 
 # --- Archivos de sistema ---
 Thumbs.db
 .DS_Store
-
-# --- Imágenes de recursos (solo si no deseas subirlas) ---
-# logo.jpg
-# --- Nueva aplicación ---
-.env
-.pytest_cache/
-
-# Copias de seguridad e informes de migración
-backend/backups/
-backups/
-backend/informes/
