@@ -120,7 +120,7 @@ def construir_lineas(conf: ConfiguracionTaller, entrada: list[LineaIn], clase):
         if precio is None:
             if li.tipo_linea != TipoLinea.MANO_OBRA:
                 raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    status.HTTP_422_UNPROCESSABLE_ENTITY,
                     f"Línea {i}: falta el precio unitario",
                 )
             precio = conf.precio_hora

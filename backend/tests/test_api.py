@@ -35,6 +35,68 @@ def test_crud_clientes(client):
     assert client.get("/api/v1/clientes/9999").status_code == 404
 
 
+def test_ficha_comunicaciones_y_eliminacion_segura(client, db):
+    creado = client.post(
+        "/api/v1/clientes",
+        json={
+            "nombre": "Laura Gómez",
+            "direccion": "Calle Mayor 10",
+            "codigo_postal": "28001",
+            "poblacion": "Madrid",
+            "provincia": "Madrid",
+            "telefono": "600111222",
+            "email": "laura@example.com",
+        },
+    ).json()
+    cliente_id = creado["id"]
+    vehiculo = client.post(
+        "/api/v1/vehiculos",
+        json={"matricula": "1111BBB", "cliente_id": cliente_id, "marca": "Seat", "modelo": "Ibiza"},
+    )
+    assert vehiculo.status_code == 201
+
+    comunicacion = client.post(
+        f"/api/v1/clientes/{cliente_id}/comunicaciones",
+        json={
+            "canal": "whatsapp",
+            "destinatario": "600111222",
+            "mensaje": "Su vehículo está listo",
+        },
+    )
+    assert comunicacion.status_code == 201
+    assert comunicacion.json()["canal"] == "whatsapp"
+
+    ficha = client.get(f"/api/v1/clientes/{cliente_id}/ficha")
+    assert ficha.status_code == 200
+    assert ficha.json()["cliente"]["codigo_postal"] == "28001"
+    assert ficha.json()["vehiculos"][0]["matricula"] == "1111BBB"
+    assert ficha.json()["comunicaciones"][0]["mensaje"] == "Su vehículo está listo"
+
+    eliminado = client.delete(f"/api/v1/clientes/{cliente_id}/eliminar")
+    assert eliminado.status_code == 204
+    assert client.get(f"/api/v1/clientes/{cliente_id}").status_code == 404
+    assert client.get(f"/api/v1/vehiculos/{vehiculo.json()['id']}").json()["cliente_id"] is None
+
+    protegido = client.post("/api/v1/clientes", json={"nombre": "Cliente con factura"}).json()
+    db.add(
+        Factura(
+            serie="A",
+            numero=9090,
+            fecha=date.today(),
+            cliente_id=protegido["id"],
+            nombre_cliente=protegido["nombre"],
+            base_imponible=Decimal("10.00"),
+            cuota_iva=Decimal("2.10"),
+            total=Decimal("12.10"),
+            origen="legacy",
+        )
+    )
+    db.commit()
+    bloqueado = client.delete(f"/api/v1/clientes/{protegido['id']}/eliminar")
+    assert bloqueado.status_code == 409
+    assert "documentos generados" in bloqueado.json()["detail"]
+
+
 def test_vehiculos_matricula_normalizada_y_unica(client):
     cliente_id = client.post("/api/v1/clientes", json={"nombre": "Ana"}).json()["id"]
 

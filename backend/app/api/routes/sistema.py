@@ -67,7 +67,7 @@ def _vincular_empleado(db: Session, usuario: Usuario, empleado_id: int | None) -
         return
     empleado = db.get(Empleado, empleado_id, with_for_update=True)
     if empleado is None or not empleado.activo:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "La ficha de empleado no está activa o no existe")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La ficha de empleado no está activa o no existe")
     if empleado.usuario_id is not None and empleado.usuario_id != usuario.id:
         raise HTTPException(status.HTTP_409_CONFLICT, "La ficha ya está vinculada a otro usuario")
     if usuario.empleado is not None and usuario.empleado.id != empleado.id:
@@ -87,7 +87,7 @@ def crear_usuario(
 ):
     username = datos.username.strip().lower()
     if len(username) < 3:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El usuario debe tener al menos 3 caracteres")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El usuario debe tener al menos 3 caracteres")
     usuario = Usuario(
         username=username,
         nombre=datos.nombre,
@@ -249,7 +249,7 @@ def actualizar_configuracion(
             conf.verifactu_fin = date(hoy.year, 12, 31)
     if errores:
         db.rollback()
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "; ".join(errores))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "; ".join(errores))
     registrar(db, yo, "configuracion", 1, "modificacion", {"campos": sorted(datos.model_fields_set)})
     db.commit()
     db.refresh(conf)

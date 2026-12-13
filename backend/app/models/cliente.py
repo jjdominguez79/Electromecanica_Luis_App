@@ -9,6 +9,7 @@ from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.factura import Factura
+    from app.models.sistema import Usuario
     from app.models.vehiculo import Vehiculo
 
 
@@ -36,6 +37,9 @@ class Cliente(TimestampMixin, Base):
     consentimientos: Mapped[list["Consentimiento"]] = relationship(
         back_populates="cliente", cascade="all, delete-orphan", order_by="Consentimiento.fecha"
     )
+    comunicaciones: Mapped[list["ComunicacionCliente"]] = relationship(
+        back_populates="cliente", cascade="all, delete-orphan", order_by="ComunicacionCliente.fecha"
+    )
 
 
 class Consentimiento(Base):
@@ -53,3 +57,30 @@ class Consentimiento(Base):
     fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cliente: Mapped["Cliente"] = relationship(back_populates="consentimientos")
+
+
+class ComunicacionCliente(Base):
+    """Intento de contacto iniciado desde la ficha del cliente.
+
+    El envío lo realiza la aplicación de correo o WhatsApp del equipo. Aquí se
+    conserva quién lo inició, cuándo, por qué canal y el contenido preparado.
+    """
+
+    __tablename__ = "cliente_comunicaciones"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cliente_id: Mapped[int] = mapped_column(
+        ForeignKey("clientes.id", ondelete="CASCADE"), index=True
+    )
+    canal: Mapped[str] = mapped_column(String(20))
+    destinatario: Mapped[str] = mapped_column(String(150))
+    asunto: Mapped[str | None] = mapped_column(String(200))
+    mensaje: Mapped[str | None] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(String(20), server_default="iniciada")
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="SET NULL")
+    )
+
+    cliente: Mapped["Cliente"] = relationship(back_populates="comunicaciones")
+    usuario: Mapped["Usuario | None"] = relationship()

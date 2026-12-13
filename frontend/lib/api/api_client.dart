@@ -155,6 +155,48 @@ class ApiClient {
     return Cliente.fromJson(await _post('/clientes', datos.toJson()));
   }
 
+  Future<Cliente> cliente(int id) async =>
+      Cliente.fromJson(await _get('/clientes/$id'));
+
+  Future<FichaCliente> fichaCliente(int id) async =>
+      FichaCliente.fromJson(await _get('/clientes/$id/ficha'));
+
+  Future<Cliente> actualizarCliente(int id, ClienteNuevo datos) async =>
+      Cliente.fromJson(await _patch('/clientes/$id', datos.toJson()));
+
+  Future<bool> darBajaCliente(int id) async {
+    final r = await _http.delete(_uri('/clientes/$id'), headers: _cabeceras);
+    if (r.statusCode >= 400) _decodeAny(r);
+    return true;
+  }
+
+  Future<Cliente> reactivarCliente(int id) async =>
+      Cliente.fromJson(await _post('/clientes/$id/reactivar'));
+
+  Future<bool> eliminarCliente(int id) async {
+    final r = await _http.delete(
+      _uri('/clientes/$id/eliminar'),
+      headers: _cabeceras,
+    );
+    if (r.statusCode >= 400) _decodeAny(r);
+    return true;
+  }
+
+  Future<ComunicacionCliente> registrarComunicacion(
+    int clienteId, {
+    required String canal,
+    required String destinatario,
+    String? asunto,
+    String? mensaje,
+  }) async => ComunicacionCliente(
+    await _post('/clientes/$clienteId/comunicaciones', {
+      'canal': canal,
+      'destinatario': destinatario,
+      'asunto': asunto,
+      'mensaje': mensaje,
+    }),
+  );
+
   // ---- Vehículos ----
   Future<Pagina<Vehiculo>> vehiculos({
     String? matricula,
@@ -208,12 +250,16 @@ class ApiClient {
       Presupuesto(await _get('/presupuestos/$id'));
 
   Future<Presupuesto> crearPresupuesto({
-    required int recepcionId,
+    int? recepcionId,
+    int? clienteId,
+    int? vehiculoId,
     required List<LineaNueva> lineas,
     String? observaciones,
   }) async => Presupuesto(
     await _post('/presupuestos', {
-      'recepcion_id': recepcionId,
+      'recepcion_id': ?recepcionId,
+      'cliente_id': ?clienteId,
+      'vehiculo_id': ?vehiculoId,
       'observaciones': observaciones,
       'lineas': [for (final l in lineas) l.toJson()],
     }),
@@ -332,6 +378,7 @@ class ApiClient {
   // ---- Facturas ----
   Future<Pagina<FacturaResumen>> facturas({
     String? cliente,
+    int? clienteId,
     String? matricula,
     int? numero,
     String? cobro,
@@ -340,6 +387,7 @@ class ApiClient {
   }) async {
     final json = await _get('/facturas', {
       'cliente': cliente,
+      'cliente_id': clienteId,
       'matricula': matricula,
       'numero': numero,
       'cobro': cobro,

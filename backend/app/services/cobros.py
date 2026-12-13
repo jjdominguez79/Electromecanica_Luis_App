@@ -59,9 +59,9 @@ def registrar_cobro(db: Session, factura: Factura, datos: CobroIn, yo: Usuario) 
         raise _error("La factura no tiene importe pendiente")
     if (importe > 0) != (pendiente > 0):
         raise _error("El signo del importe no corresponde: en una rectificativa negativa se registra una devolución",
-                     status.HTTP_422_UNPROCESSABLE_CONTENT)
+                     status.HTTP_422_UNPROCESSABLE_ENTITY)
     if abs(importe) > abs(pendiente):
-        raise _error(f"El importe supera lo pendiente ({pendiente} €)", status.HTTP_422_UNPROCESSABLE_CONTENT)
+        raise _error(f"El importe supera lo pendiente ({pendiente} €)", status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     sesion = None
     if datos.medio == MedioPago.EFECTIVO:
@@ -69,7 +69,7 @@ def registrar_cobro(db: Session, factura: Factura, datos: CobroIn, yo: Usuario) 
             raise _error(
                 "Límite de pagos en efectivo: en operaciones de 1.000 € o más con un empresario, la parte "
                 "en efectivo debe ser inferior a 1.000 € (art. 7 Ley 7/2012). Cobra el resto por banco o tarjeta.",
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
         sesion = caja_abierta(db, bloquear=True)
         if sesion is None:
@@ -166,7 +166,7 @@ def cerrar_caja(db: Session, saldo_contado: Decimal, observaciones: str | None, 
     if sesion.descuadre != 0 and not observaciones:
         raise _error(
             f"Hay un descuadre de {sesion.descuadre} €: explica el motivo en observaciones",
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
     sesion.observaciones = observaciones
     sesion.cerrada_en = datetime.now(UTC)

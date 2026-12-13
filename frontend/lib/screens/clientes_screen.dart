@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api/api_client.dart';
 import '../models/cliente.dart';
 import 'buscador_lista.dart';
+import 'cliente_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen({super.key, required this.api});
-
   final ApiClient api;
 
   @override
@@ -19,11 +19,19 @@ class _ClientesScreenState extends State<ClientesScreen> {
   Future<void> _nuevoCliente() async {
     final datos = await showDialog<ClienteNuevo>(
       context: context,
-      builder: (_) => const _DialogoCliente(),
+      builder: (_) => const DialogoCliente(),
     );
     if (datos == null || !mounted) return;
     try {
-      await widget.api.crearCliente(datos);
+      final cliente = await widget.api.crearCliente(datos);
+      await _lista.currentState?.recargar();
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ClienteScreen(api: widget.api, id: cliente.id),
+        ),
+      );
       await _lista.currentState?.recargar();
     } catch (e) {
       if (!mounted) return;
@@ -45,37 +53,76 @@ class _ClientesScreenState extends State<ClientesScreen> {
         ),
       ],
       itemBuilder: (context, c) => ListTile(
-        leading: const Icon(Icons.person),
+        leading: CircleAvatar(
+          child: Text(c.nombre.isEmpty ? '?' : c.nombre[0].toUpperCase()),
+        ),
         title: Text(c.nombre),
         subtitle: Text(
-          [c.nif, c.poblacion, c.telefono].whereType<String>().join(' · '),
+          [
+            c.nif,
+            c.poblacion,
+            c.telefono,
+            c.email,
+          ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
         ),
-        trailing: c.activo ? null : const Chip(label: Text('Baja')),
+        trailing: c.activo
+            ? const Icon(Icons.chevron_right)
+            : const Chip(label: Text('Baja')),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ClienteScreen(api: widget.api, id: c.id),
+            ),
+          );
+          await _lista.currentState?.recargar();
+        },
       ),
     );
   }
 }
 
-class _DialogoCliente extends StatefulWidget {
-  const _DialogoCliente();
+class DialogoCliente extends StatefulWidget {
+  const DialogoCliente({super.key, this.inicial});
+  final Cliente? inicial;
 
   @override
-  State<_DialogoCliente> createState() => _DialogoClienteState();
+  State<DialogoCliente> createState() => _DialogoClienteState();
 }
 
-class _DialogoClienteState extends State<_DialogoCliente> {
+class _DialogoClienteState extends State<DialogoCliente> {
   final _form = GlobalKey<FormState>();
-  final _nombre = TextEditingController();
-  final _nif = TextEditingController();
-  final _telefono = TextEditingController();
-  final _poblacion = TextEditingController();
+  late final Map<String, TextEditingController> _c;
+  late String _tipo;
 
-  String? _valor(TextEditingController c) =>
-      c.text.trim().isEmpty ? null : c.text.trim();
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.inicial;
+    _tipo = c?.tipo ?? 'particular';
+    _c = {
+      'nombre': TextEditingController(text: c?.nombre),
+      'nif': TextEditingController(text: c?.nif),
+      'direccion': TextEditingController(text: c?.direccion),
+      'cp': TextEditingController(text: c?.codigoPostal),
+      'poblacion': TextEditingController(text: c?.poblacion),
+      'provincia': TextEditingController(text: c?.provincia),
+      'telefono': TextEditingController(text: c?.telefono),
+      'email': TextEditingController(text: c?.email),
+      'forma_pago': TextEditingController(text: c?.formaPago),
+      'dias_pago': TextEditingController(text: '${c?.diasPago ?? 0}'),
+      'notas': TextEditingController(text: c?.notas),
+    };
+  }
+
+  String? _valor(String clave) {
+    final texto = _c[clave]!.text.trim();
+    return texto.isEmpty ? null : texto;
+  }
 
   @override
   void dispose() {
-    for (final c in [_nombre, _nif, _telefono, _poblacion]) {
+    for (final c in _c.values) {
       c.dispose();
     }
     super.dispose();
@@ -83,36 +130,129 @@ class _DialogoClienteState extends State<_DialogoCliente> {
 
   @override
   Widget build(BuildContext context) {
+    InputDecoration decoracion(String texto) =>
+        InputDecoration(labelText: texto);
     return AlertDialog(
-      title: const Text('Nuevo cliente'),
+      title: Text(widget.inicial == null ? 'Nuevo cliente' : 'Editar cliente'),
       content: Form(
         key: _form,
         child: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _nombre,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre o razón social *',
+          width: 650,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _c['nombre'],
+                  decoration: decoracion('Nombre o razón social *'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Obligatorio' : null,
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Obligatorio' : null,
-              ),
-              TextFormField(
-                controller: _nif,
-                decoration: const InputDecoration(labelText: 'NIF / CIF'),
-              ),
-              TextFormField(
-                controller: _telefono,
-                decoration: const InputDecoration(labelText: 'Teléfono'),
-              ),
-              TextFormField(
-                controller: _poblacion,
-                decoration: const InputDecoration(labelText: 'Población'),
-              ),
-            ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['nif'],
+                        decoration: decoracion('NIF / CIF'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _tipo,
+                        decoration: decoracion('Tipo'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'particular',
+                            child: Text('Particular'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'empresa',
+                            child: Text('Empresa'),
+                          ),
+                        ],
+                        onChanged: (v) => _tipo = v!,
+                      ),
+                    ),
+                  ],
+                ),
+                TextFormField(
+                  controller: _c['direccion'],
+                  decoration: decoracion('Dirección'),
+                ),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 130,
+                      child: TextFormField(
+                        controller: _c['cp'],
+                        decoration: decoracion('Código postal'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['poblacion'],
+                        decoration: decoracion('Población'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['provincia'],
+                        decoration: decoracion('Provincia'),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['telefono'],
+                        decoration: decoracion('Teléfono'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['email'],
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: decoracion('Email'),
+                        validator: (v) =>
+                            v != null && v.trim().isNotEmpty && !v.contains('@')
+                            ? 'Email no válido'
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _c['forma_pago'],
+                        decoration: decoracion('Forma de pago habitual'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 150,
+                      child: TextFormField(
+                        controller: _c['dias_pago'],
+                        keyboardType: TextInputType.number,
+                        decoration: decoracion('Días de pago'),
+                      ),
+                    ),
+                  ],
+                ),
+                TextFormField(
+                  controller: _c['notas'],
+                  maxLines: 3,
+                  decoration: decoracion('Notas internas'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -127,10 +267,18 @@ class _DialogoClienteState extends State<_DialogoCliente> {
             Navigator.pop(
               context,
               ClienteNuevo(
-                nombre: _nombre.text.trim(),
-                nif: _valor(_nif),
-                telefono: _valor(_telefono),
-                poblacion: _valor(_poblacion),
+                nombre: _c['nombre']!.text.trim(),
+                nif: _valor('nif'),
+                tipo: _tipo,
+                direccion: _valor('direccion'),
+                codigoPostal: _valor('cp'),
+                poblacion: _valor('poblacion'),
+                provincia: _valor('provincia'),
+                telefono: _valor('telefono'),
+                email: _valor('email'),
+                formaPago: _valor('forma_pago'),
+                diasPago: int.tryParse(_c['dias_pago']!.text) ?? 0,
+                notas: _valor('notas'),
               ),
             );
           },

@@ -31,7 +31,7 @@ def _get_or_404(db: Session, vehiculo_id: int) -> Vehiculo:
 
 def _check_cliente(db: Session, cliente_id: int | None) -> None:
     if cliente_id is not None and db.get(Cliente, cliente_id) is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El cliente no existe")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El cliente no existe")
 
 
 def _commit(db: Session) -> None:

@@ -152,11 +152,11 @@ async def subir_certificado(
 ):
     contenido = await fichero.read()
     if len(contenido) > 100_000:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El fichero es demasiado grande para ser un certificado")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El fichero es demasiado grande para ser un certificado")
     try:
         info = certificado.leer(contenido, clave)
     except certificado.CertificadoNoValido as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
     conf = obtener_configuracion(db)
     conf.verifactu_certificado = certificado.cifrar(contenido)
     conf.verifactu_certificado_clave = certificado.cifrar(clave.encode())

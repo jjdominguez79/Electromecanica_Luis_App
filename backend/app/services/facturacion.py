@@ -68,7 +68,7 @@ def orden_facturas(orden: OrdenReparacion) -> list[Factura]:
 def _comprobar_fecha(db: Session, serie: str, fecha: date) -> None:
     hoy = date.today()
     if fecha > hoy:
-        raise _error("La fecha de la factura no puede ser posterior a hoy", status.HTTP_422_UNPROCESSABLE_CONTENT)
+        raise _error("La fecha de la factura no puede ser posterior a hoy", status.HTTP_422_UNPROCESSABLE_ENTITY)
     ultima = db.scalar(select(func.max(Factura.fecha)).where(Factura.serie == serie, Factura.origen == "app"))
     if ultima and fecha < ultima:
         raise _error(
@@ -95,7 +95,7 @@ def _emitir(db: Session, f: Factura, conf: ConfiguracionTaller, yo: Usuario) -> 
         try:
             verifactu.generar_alta(db, f, conf)
         except ValueError as e:  # XML que no cumple el esquema: no se emite
-            raise _error(f"No se puede generar el registro Verifactu: {e}", status.HTTP_422_UNPROCESSABLE_CONTENT)
+            raise _error(f"No se puede generar el registro Verifactu: {e}", status.HTTP_422_UNPROCESSABLE_ENTITY)
 
 
 def facturar_orden(
@@ -114,10 +114,10 @@ def facturar_orden(
     nif = nifs.normalizar(orden.nif_cliente)
     if nif and not nifs.es_valido(nif):
         raise _error(f"El NIF del cliente ({nif}) no es válido: corrígelo en la ficha y vuelve a intentarlo",
-                     status.HTTP_422_UNPROCESSABLE_CONTENT)
+                     status.HTTP_422_UNPROCESSABLE_ENTITY)
     if datos.tipo == TipoFactura.ORDINARIA and cliente and cliente.tipo != TipoCliente.PARTICULAR and not nif:
         raise _error("Para facturar a una empresa hace falta su NIF (art. 6.1.d RD 1619/2012)",
-                     status.HTTP_422_UNPROCESSABLE_CONTENT)
+                     status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     fecha = datos.fecha or date.today()
     f = Factura(
@@ -159,7 +159,7 @@ def facturar_orden(
         raise _error(
             f"Una factura simplificada solo puede emitirse hasta {LIMITE_SIMPLIFICADA} € IVA incluido "
             "(art. 4.1 RD 1619/2012): emite factura ordinaria",
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
     _numerar(db, f, datos.tipo)
     _emitir(db, f, conf, yo)
@@ -176,7 +176,7 @@ def rectificar(db: Session, original: Factura, datos: RectificativaIn, conf: Con
         raise _error("Un borrador no se rectifica")
     causa = CausaRectificacion.R5 if original.tipo == TipoFactura.SIMPLIFICADA else datos.causa
     if causa == CausaRectificacion.R5 and original.tipo != TipoFactura.SIMPLIFICADA:
-        raise _error("R5 solo se usa para rectificar facturas simplificadas", status.HTTP_422_UNPROCESSABLE_CONTENT)
+        raise _error("R5 solo se usa para rectificar facturas simplificadas", status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     total = datos.lineas is None
     if total:
@@ -218,7 +218,7 @@ def rectificar(db: Session, original: Factura, datos: RectificativaIn, conf: Con
             for i, li in enumerate(datos.lineas, start=1)
         ]
         if not lineas:
-            raise _error("Indica al menos una línea de diferencias", status.HTTP_422_UNPROCESSABLE_CONTENT)
+            raise _error("Indica al menos una línea de diferencias", status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     r = Factura(
         fecha=date.today(),
@@ -243,7 +243,7 @@ def rectificar(db: Session, original: Factura, datos: RectificativaIn, conf: Con
     )
     r.base_imponible, r.cuota_iva, r.total = totales(lineas)
     if r.total == 0:
-        raise _error("La rectificación no cambia el importe", status.HTTP_422_UNPROCESSABLE_CONTENT)
+        raise _error("La rectificación no cambia el importe", status.HTTP_422_UNPROCESSABLE_ENTITY)
     # Lo ya rectificado no puede dejar la factura en negativo
     previas = db.scalar(
         select(func.coalesce(func.sum(Factura.total), 0)).where(Factura.factura_rectificada_id == original.id)
@@ -252,7 +252,7 @@ def rectificar(db: Session, original: Factura, datos: RectificativaIn, conf: Con
     if neto < 0:
         raise _error(
             f"La rectificación supera el importe pendiente de rectificar ({redondear(Decimal(original.total) + Decimal(previas))} €)",
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
     _numerar(db, r, TipoFactura.RECTIFICATIVA)
     _emitir(db, r, conf, yo)

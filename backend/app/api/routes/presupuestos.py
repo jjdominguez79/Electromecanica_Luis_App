@@ -99,7 +99,7 @@ def crear(datos: PresupuestoCreate, db: Session = Depends(get_db), yo: Usuario =
         vehiculo = svc.get_or_404(db, Vehiculo, datos.vehiculo_id, "Vehículo")
     else:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Indica la recepción, o bien el cliente y el vehículo"
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Indica la recepción, o bien el cliente y el vehículo"
         )
     p = svc.nuevo_presupuesto(conf, cliente, vehiculo, hoy, TipoPresupuesto.INICIAL, calendario.festivos(db))
     p.serie, p.numero = siguiente_numero(db, TipoDocumento.PRESUPUESTO, hoy)

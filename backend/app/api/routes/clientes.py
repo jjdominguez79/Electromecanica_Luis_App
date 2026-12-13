@@ -1,14 +1,29 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.api.deps import solo_admin
-from app.models import Cliente, Consentimiento
+from app.models import (
+    Cliente,
+    Cobro,
+    ComunicacionCliente,
+    Consentimiento,
+    Factura,
+    OrdenReparacion,
+    Presupuesto,
+    Recepcion,
+    Usuario,
+    Vehiculo,
+    VehiculoTitular,
+)
 from app.schemas.cliente import (
     ClienteCreate,
     ClienteRead,
+    ClienteFichaRead,
     ClienteUpdate,
+    ComunicacionCreate,
+    ComunicacionRead,
     ConsentimientoCreate,
     ConsentimientoRead,
 )
@@ -70,6 +85,92 @@ def baja_cliente(cliente_id: int, db: Session = Depends(get_db)):
     cliente = _get_or_404(db, cliente_id)
     cliente.activo = False
     db.commit()
+
+
+@router.post("/{cliente_id}/reactivar", response_model=ClienteRead)
+def reactivar_cliente(cliente_id: int, db: Session = Depends(get_db)):
+    cliente = _get_or_404(db, cliente_id)
+    cliente.activo = True
+    db.commit()
+    db.refresh(cliente)
+    return cliente
+
+
+@router.delete("/{cliente_id}/eliminar", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_cliente(cliente_id: int, db: Session = Depends(get_db)):
+    """Elimina definitivamente solo fichas sin documentos generados.
+
+    Los vehículos no se borran: quedan sin titular. El historial de titularidad
+    de una ficha eliminable se retira para respetar la integridad referencial.
+    """
+    cliente = _get_or_404(db, cliente_id)
+    documentos = {
+        "recepciones": db.scalar(select(func.count()).where(Recepcion.cliente_id == cliente_id)) or 0,
+        "presupuestos": db.scalar(select(func.count()).where(Presupuesto.cliente_id == cliente_id)) or 0,
+        "órdenes": db.scalar(select(func.count()).where(OrdenReparacion.cliente_id == cliente_id)) or 0,
+        "facturas": db.scalar(select(func.count()).where(Factura.cliente_id == cliente_id)) or 0,
+    }
+    if any(documentos.values()):
+        detalle = ", ".join(f"{nombre}: {cantidad}" for nombre, cantidad in documentos.items() if cantidad)
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"No se puede eliminar: el cliente tiene documentos generados ({detalle}). Puedes darlo de baja.",
+        )
+    db.execute(update(Vehiculo).where(Vehiculo.cliente_id == cliente_id).values(cliente_id=None))
+    db.execute(delete(VehiculoTitular).where(VehiculoTitular.cliente_id == cliente_id))
+    db.delete(cliente)
+    db.commit()
+
+
+@router.get("/{cliente_id}/ficha", response_model=ClienteFichaRead)
+def ficha_cliente(cliente_id: int, db: Session = Depends(get_db)):
+    cliente = _get_or_404(db, cliente_id)
+    facturas = db.scalars(
+        select(Factura).where(Factura.cliente_id == cliente_id).order_by(Factura.fecha.desc(), Factura.id.desc())
+    ).all()
+    factura_ids = [f.id for f in facturas]
+    cobros = db.scalars(
+        select(Cobro).where(Cobro.factura_id.in_(factura_ids)).order_by(Cobro.fecha.desc(), Cobro.id.desc())
+    ).all() if factura_ids else []
+    return {
+        "cliente": ClienteRead.model_validate(cliente),
+        "vehiculos": cliente.vehiculos,
+        "presupuestos": db.scalars(
+            select(Presupuesto).where(Presupuesto.cliente_id == cliente_id).order_by(Presupuesto.id.desc())
+        ).all(),
+        "facturas": facturas,
+        "cobros": cobros,
+        "comunicaciones": list(reversed(cliente.comunicaciones)),
+    }
+
+
+@router.get("/{cliente_id}/comunicaciones", response_model=list[ComunicacionRead])
+def listar_comunicaciones(cliente_id: int, db: Session = Depends(get_db)):
+    cliente = _get_or_404(db, cliente_id)
+    return list(reversed(cliente.comunicaciones))
+
+
+@router.post(
+    "/{cliente_id}/comunicaciones",
+    response_model=ComunicacionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def registrar_comunicacion(
+    cliente_id: int,
+    datos: ComunicacionCreate,
+    db: Session = Depends(get_db),
+    yo: Usuario = Depends(solo_admin),
+):
+    _get_or_404(db, cliente_id)
+    comunicacion = ComunicacionCliente(
+        cliente_id=cliente_id,
+        usuario_id=yo.id,
+        **datos.model_dump(),
+    )
+    db.add(comunicacion)
+    db.commit()
+    db.refresh(comunicacion)
+    return comunicacion
 
 
 @router.get("/{cliente_id}/consentimientos", response_model=list[ConsentimientoRead])

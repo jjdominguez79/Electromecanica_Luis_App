@@ -359,7 +359,7 @@ def _tarea(db: Session, orden_id: int, tarea_id: int, usuario: Usuario) -> Tarea
 
 def _check_empleado(db: Session, empleado_id: int | None) -> None:
     if empleado_id is not None and db.get(Empleado, empleado_id) is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El empleado no existe")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El empleado no existe")
 
 
 @router.post("/{orden_id}/tareas", response_model=TareaRead, status_code=status.HTTP_201_CREATED)
@@ -415,13 +415,13 @@ def registrar_parte(
     empleado_id = datos.empleado_id
     if yo.rol == Rol.EMPLEADO or empleado_id is None:
         if yo.empleado is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Tu usuario no está asociado a un empleado")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tu usuario no está asociado a un empleado")
         if empleado_id is not None and empleado_id != yo.empleado.id:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo puedes imputar tus propias horas")
         empleado_id = yo.empleado.id
     _check_empleado(db, empleado_id)
     if datos.fin is not None and datos.fin <= datos.inicio:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El fin debe ser posterior al inicio")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El fin debe ser posterior al inicio")
     parte = ParteTrabajo(tarea_id=tarea.id, empleado_id=empleado_id, **datos.model_dump(exclude={"empleado_id"}))
     db.add(parte)
     if tarea.estado == EstadoTarea.PENDIENTE:

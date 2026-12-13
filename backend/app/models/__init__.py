@@ -1,4 +1,4 @@
-from app.models.cliente import Cliente, Consentimiento
+from app.models.cliente import Cliente, ComunicacionCliente, Consentimiento
 from app.models.cobros import Cobro, MovimientoCaja, SesionCaja
 from app.models.factura import Factura, LineaFactura
 from app.models.sistema import Auditoria, ConfiguracionTaller, Empleado, Festivo, Serie, Usuario
@@ -17,6 +17,7 @@ from app.models.verifactu import EnvioVerifactu, RegistroFacturacion
 __all__ = [
     "Auditoria",
     "Cliente",
+    "ComunicacionCliente",
     "Cobro",
     "ConfiguracionTaller",
     "Consentimiento",

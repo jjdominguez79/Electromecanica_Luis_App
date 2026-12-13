@@ -3,6 +3,9 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import TipoCliente
+from app.schemas.factura import CobroRead, FacturaResumen
+from app.schemas.taller import PresupuestoResumen
+from app.schemas.vehiculo import VehiculoRead
 
 
 def normalizar_nif(v: str | None) -> str | None:
@@ -81,3 +84,28 @@ class ConsentimientoRead(ConsentimientoCreate):
 
     id: int
     fecha: datetime
+
+
+class ComunicacionCreate(BaseModel):
+    canal: str = Field(pattern="^(email|whatsapp|telefono|otro)$")
+    destinatario: str = Field(min_length=1, max_length=150)
+    asunto: str | None = Field(default=None, max_length=200)
+    mensaje: str | None = None
+    estado: str = Field(default="iniciada", max_length=20)
+
+
+class ComunicacionRead(ComunicacionCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    fecha: datetime
+    usuario_id: int | None
+
+
+class ClienteFichaRead(BaseModel):
+    cliente: ClienteRead
+    vehiculos: list[VehiculoRead]
+    presupuestos: list[PresupuestoResumen]
+    facturas: list[FacturaResumen]
+    cobros: list[CobroRead]
+    comunicaciones: list[ComunicacionRead]

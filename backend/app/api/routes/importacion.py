@@ -59,7 +59,7 @@ class ResultadoImportacion(BaseModel):
 
 
 def _error(e: ErrorFuente) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e))
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
 
 
 def _origen(origen_id: str, usuario: Usuario) -> registro.Origen:
@@ -77,7 +77,7 @@ def _respuesta(o: registro.Origen) -> OrigenRead:
         raise _error(e) from e
     except Exception as e:  # noqa: BLE001
         registro.cerrar(o.id)
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"No se pudo leer el origen: {e}") from e
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"No se pudo leer el origen: {e}") from e
     return OrigenRead(
         id=o.id, tipo=o.fuente.tipo, descripcion=o.fuente.descripcion, tablas=tablas,
         mapeo_sugerido=mapeos.sugerir(tablas),
@@ -96,7 +96,7 @@ def abrir_desde_fichero(archivo: UploadFile = File(...), usuario: Usuario = Depe
     nombre = Path(archivo.filename or "origen").name
     if tipo_por_extension(nombre) is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Formato no admitido: sube un .mdb, .accdb, .sqlite, .db, .csv o .zip de CSV",
         )
     carpeta = registro.carpeta_temporal()

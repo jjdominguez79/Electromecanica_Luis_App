@@ -45,7 +45,7 @@ def _limpiar():
             text(
                 "TRUNCATE partes_trabajo, tareas_orden, lineas_orden, lineas_presupuesto, "
                 "ordenes_reparacion, presupuestos, recepciones, lecturas_km, vehiculo_titulares, "
-                "consentimientos, caja_movimientos, cobros, caja_sesiones, verifactu_registros, "
+                "cliente_comunicaciones, consentimientos, caja_movimientos, cobros, caja_sesiones, verifactu_registros, "
                 "verifactu_envios, festivos, lineas_factura, facturas, vehiculos, clientes, empleados, "
                 "auditoria, usuarios, series RESTART IDENTITY CASCADE"
             )
