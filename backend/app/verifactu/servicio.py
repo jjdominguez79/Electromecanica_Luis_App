@@ -27,7 +27,18 @@ from app.models import ConfiguracionTaller, EnvioVerifactu, Factura, RegistroFac
 from app.models.enums import EstadoRegistro, TipoFactura
 from app.services import nif as nifs
 from app.services.importes import desglose_iva
-from app.verifactu import ID_SISTEMA, NOMBRE_SISTEMA, VERSION_SISTEMA, certificado, cliente, huella, qr, xml
+from app.verifactu import (
+    ID_SISTEMA,
+    NOMBRE_SISTEMA,
+    PRODUCTOR_NIF,
+    PRODUCTOR_NOMBRE,
+    VERSION_SISTEMA,
+    certificado,
+    cliente,
+    huella,
+    qr,
+    xml,
+)
 
 log = logging.getLogger(__name__)
 ZONA = ZoneInfo("Europe/Madrid")
@@ -59,8 +70,8 @@ def representante(conf: ConfiguracionTaller) -> xml.Persona | None:
 
 def sistema(conf: ConfiguracionTaller) -> dict[str, str]:
     return {
-        "NombreRazon": conf.sif_productor_nombre or "",
-        "NIF": conf.sif_productor_nif or "",
+        "NombreRazon": PRODUCTOR_NOMBRE,
+        "NIF": PRODUCTOR_NIF,
         "NombreSistemaInformatico": NOMBRE_SISTEMA,
         "IdSistemaInformatico": ID_SISTEMA,
         "Version": VERSION_SISTEMA,
@@ -79,8 +90,6 @@ def requisitos_activacion(conf: ConfiguracionTaller) -> list[str]:
         errores.append("Falta el certificado electrónico para remitir a la AEAT")
     elif conf.verifactu_certificado_caduca and conf.verifactu_certificado_caduca < date.today():
         errores.append("El certificado electrónico está caducado")
-    if not (conf.sif_productor_nombre and nifs.es_valido(conf.sif_productor_nif)):
-        errores.append("Faltan el nombre y el NIF del productor del sistema informático (declaración responsable)")
     return errores
 
 

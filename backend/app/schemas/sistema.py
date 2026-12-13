@@ -83,8 +83,6 @@ class ConfiguracionBase(BaseModel):
     comunidad_autonoma: str | None = None
     verifactu_activo: bool = False
     verifactu_entorno: EntornoVerifactu = EntornoVerifactu.PRUEBAS
-    sif_productor_nombre: str | None = None
-    sif_productor_nif: str | None = None
     sif_numero_instalacion: str = "1"
     programa_contable: ProgramaContable = ProgramaContable.A3
 
@@ -114,8 +112,6 @@ class ConfiguracionUpdate(BaseModel):
     comunidad_autonoma: str | None = Field(default=None, max_length=60)
     verifactu_activo: bool | None = None
     verifactu_entorno: EntornoVerifactu | None = None
-    sif_productor_nombre: str | None = Field(default=None, max_length=120)
-    sif_productor_nif: str | None = Field(default=None, max_length=20)
     sif_numero_instalacion: str | None = Field(default=None, min_length=1, max_length=100)
     programa_contable: ProgramaContable | None = None
 

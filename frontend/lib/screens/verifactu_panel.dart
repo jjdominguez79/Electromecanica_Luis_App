@@ -6,7 +6,7 @@ import '../formato.dart';
 import 'comun.dart';
 
 /// Configuración de Verifactu (modalidad de remisión a la AEAT): certificado,
-/// productor del sistema, entorno, activación y estado de los envíos.
+/// número de instalación, entorno, activación y estado de los envíos.
 class VerifactuPanel extends StatefulWidget {
   const VerifactuPanel({super.key, required this.api});
 
@@ -19,8 +19,7 @@ class VerifactuPanel extends StatefulWidget {
 class _VerifactuPanelState extends State<VerifactuPanel> {
   Map<String, dynamic>? _conf;
   Map<String, dynamic>? _estado;
-  final _productor = TextEditingController();
-  final _productorNif = TextEditingController();
+  Map<String, dynamic>? _declaracion;
   final _instalacion = TextEditingController();
 
   @override
@@ -31,8 +30,6 @@ class _VerifactuPanelState extends State<VerifactuPanel> {
 
   @override
   void dispose() {
-    _productor.dispose();
-    _productorNif.dispose();
     _instalacion.dispose();
     super.dispose();
   }
@@ -43,16 +40,65 @@ class _VerifactuPanelState extends State<VerifactuPanel> {
       () async => (
         await widget.api.configuracion(),
         await widget.api.estadoVerifactu(),
+        await widget.api.declaracionResponsable(),
       ),
     );
     if (r == null || !mounted) return;
     setState(() {
       _conf = r.$1;
       _estado = r.$2;
-      _productor.text = '${r.$1['sif_productor_nombre'] ?? ''}';
-      _productorNif.text = '${r.$1['sif_productor_nif'] ?? ''}';
+      _declaracion = r.$3;
       _instalacion.text = '${r.$1['sif_numero_instalacion'] ?? '1'}';
     });
+  }
+
+  String _productor() {
+    final apartados = (_declaracion?['apartados'] as List?) ?? const [];
+    for (final a in apartados) {
+      if (a['titulo'] == 'Productor') return '${a['valor']}';
+    }
+    return '—';
+  }
+
+  void _verDeclaracion() {
+    final d = _declaracion!;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${d['titulo']}'),
+        content: SizedBox(
+          width: 640,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final a in d['apartados'] as List)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${a['titulo']}. ',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          TextSpan(text: '${a['valor']}'),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _patch(Map<String, dynamic> cambios, String ok) async {
@@ -196,32 +242,21 @@ class _VerifactuPanelState extends State<VerifactuPanel> {
             ),
             const Divider(height: 24),
             Text('Sistema informático', style: tema.titleSmall),
-            Text(
-              'Quien produce la aplicación figura en cada registro y debe firmar '
-              'la declaración responsable (RD 1007/2023, art. 13).',
-              style: tema.bodySmall,
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Productor: ${_productor()}'),
+                TextButton.icon(
+                  onPressed: _declaracion == null ? null : _verDeclaracion,
+                  icon: const Icon(Icons.description_outlined),
+                  label: const Text('Declaración responsable'),
+                ),
+              ],
             ),
             Wrap(
               spacing: 20,
               children: [
-                SizedBox(
-                  width: 300,
-                  child: TextField(
-                    controller: _productor,
-                    decoration: const InputDecoration(
-                      labelText: 'Productor (nombre o razón social)',
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: 160,
-                  child: TextField(
-                    controller: _productorNif,
-                    decoration: const InputDecoration(
-                      labelText: 'NIF productor',
-                    ),
-                  ),
-                ),
                 SizedBox(
                   width: 160,
                   child: TextField(
@@ -259,8 +294,6 @@ class _VerifactuPanelState extends State<VerifactuPanel> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _patch({
-                'sif_productor_nombre': _productor.text.trim(),
-                'sif_productor_nif': _productorNif.text.trim(),
                 'sif_numero_instalacion': _instalacion.text.trim(),
               }, 'Datos del sistema guardados'),
               icon: const Icon(Icons.save),
