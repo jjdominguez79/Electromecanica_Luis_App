@@ -127,8 +127,40 @@ class _OrdenScreenState extends State<OrdenScreen> {
   }
 
   Future<void> _facturar(Orden o) async {
+    final ejercicios = await ejecutar(context, widget.api.ejercicios);
+    if (ejercicios == null || !mounted) return;
+    final hoy = DateTime.now();
+    final ejercicio = ejercicios
+        .where((e) => e['anio'] == hoy.year && e['estado'] == 'abierto')
+        .firstOrNull;
+    if (ejercicio == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'El ejercicio ${hoy.year} no está abierto. Ábrelo en Ejercicios antes de facturar.',
+          ),
+        ),
+      );
+      return;
+    }
+    final series = (ejercicio['series'] as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .where((s) => s['activa'] == true)
+        .toList();
     var tipo = 'ordinaria';
     String? forma;
+    final seriesOrdinarias = series.where(
+      (s) => s['tipo_documento'] == 'factura',
+    );
+    String? serieCodigo = seriesOrdinarias
+        .where((s) => s['codigo'] == 'F')
+        .followedBy(seriesOrdinarias)
+        .map((s) => s['codigo'] as String)
+        .firstOrNull;
+    final fechaFactura = TextEditingController(
+      text:
+          '${hoy.year.toString().padLeft(4, '0')}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}',
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -142,7 +174,21 @@ class _OrdenScreenState extends State<OrdenScreen> {
                 Text('Total: ${eurosOpc(o.total)}'),
                 RadioGroup<String>(
                   groupValue: tipo,
-                  onChanged: (v) => setState(() => tipo = v!),
+                  onChanged: (v) => setState(() {
+                    tipo = v!;
+                    final tipoDocumento = tipo == 'ordinaria'
+                        ? 'factura'
+                        : 'factura_simplificada';
+                    final preferida = tipo == 'ordinaria' ? 'F' : 'FS';
+                    final candidatas = series.where(
+                      (s) => s['tipo_documento'] == tipoDocumento,
+                    );
+                    serieCodigo = candidatas
+                        .where((s) => s['codigo'] == preferida)
+                        .followedBy(candidatas)
+                        .map((s) => s['codigo'] as String)
+                        .firstOrNull;
+                  }),
                   child: const Column(
                     children: [
                       RadioListTile(
@@ -155,6 +201,35 @@ class _OrdenScreenState extends State<OrdenScreen> {
                       ),
                     ],
                   ),
+                ),
+                TextField(
+                  controller: fechaFactura,
+                  decoration: InputDecoration(
+                    labelText: 'Fecha de factura',
+                    helperText:
+                        'Debe pertenecer al ejercicio ${ejercicio['anio']}',
+                  ),
+                ),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(tipo),
+                  initialValue: serieCodigo,
+                  decoration: const InputDecoration(labelText: 'Serie'),
+                  items: [
+                    for (final s in series.where(
+                      (s) =>
+                          s['tipo_documento'] ==
+                          (tipo == 'ordinaria'
+                              ? 'factura'
+                              : 'factura_simplificada'),
+                    ))
+                      DropdownMenuItem(
+                        value: s['codigo'] as String,
+                        child: Text(
+                          '${s['codigo']}${ejercicio['anio']} · ${s['descripcion'] ?? ''}',
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => serieCodigo = v),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: forma,
@@ -187,7 +262,13 @@ class _OrdenScreenState extends State<OrdenScreen> {
     if (ok != true || !mounted) return;
     final f = await ejecutar(
       context,
-      () => widget.api.facturarOrden(o.id, tipo: tipo, formaPago: forma),
+      () => widget.api.facturarOrden(
+        o.id,
+        tipo: tipo,
+        formaPago: forma,
+        fecha: fechaFactura.text.trim(),
+        serieCodigo: serieCodigo,
+      ),
     );
     if (f == null || !mounted) return;
     await Navigator.push(

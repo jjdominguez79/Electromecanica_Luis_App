@@ -405,10 +405,14 @@ class ApiClient {
     int ordenId, {
     String tipo = 'ordinaria',
     String? formaPago,
+    String? fecha,
+    String? serieCodigo,
   }) async => Factura.fromJson(
     await _post('/ordenes/$ordenId/facturar', {
       'tipo': tipo,
       'forma_pago': ?formaPago,
+      'fecha': ?fecha,
+      'serie_codigo': ?serieCodigo,
     }),
   );
 
@@ -539,6 +543,34 @@ class ApiClient {
     final r = await _http.delete(_uri('/festivos/$id'), headers: _cabeceras);
     if (r.statusCode >= 400) _decodeAny(r);
   }
+
+  // ---- Ejercicios y series ----
+  Future<List<Map<String, dynamic>>> ejercicios() async => [
+    for (final e in await _getList('/ejercicios')) e as Map<String, dynamic>,
+  ];
+
+  Future<Map<String, dynamic>> abrirEjercicio(int anio) =>
+      _post('/ejercicios', {'anio': anio});
+
+  Future<Map<String, dynamic>> cambiarEstadoEjercicio(int anio, bool abrir) =>
+      _post('/ejercicios/$anio/${abrir ? 'abrir' : 'cerrar'}');
+
+  Future<Map<String, dynamic>> crearSerie(
+    int anio, {
+    required String tipo,
+    required String codigo,
+    String? descripcion,
+  }) => _post('/ejercicios/$anio/series', {
+    'tipo_documento': tipo,
+    'codigo': codigo,
+    'descripcion': descripcion,
+  });
+
+  Future<Map<String, dynamic>> actualizarSerie(
+    int anio,
+    int id,
+    Map<String, dynamic> datos,
+  ) => _patch('/ejercicios/$anio/series/$id', datos);
 
   // ---- Importación de datos ----
   Future<List<EntidadDestino>> entidadesImportacion() async => [

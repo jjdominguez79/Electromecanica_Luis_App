@@ -29,6 +29,7 @@ class FacturaResumen(BaseModel):
     numero: int
     codigo: str
     fecha: date
+    ejercicio: int | None
     tipo: str
     estado: str
     cliente_id: int | None
@@ -103,6 +104,10 @@ class FacturaRead(FacturaResumen):
 class FacturarOrdenIn(BaseModel):
     tipo: TipoFactura = Field(TipoFactura.ORDINARIA, description="ordinaria o simplificada")
     fecha: date | None = Field(None, description="Por defecto, hoy")
+    serie_codigo: str | None = Field(
+        None, min_length=1, max_length=10, pattern=r"^[A-Za-z0-9_-]+$",
+        description="Código de una serie activa del ejercicio; por defecto F o FS",
+    )
     fecha_operacion: date | None = Field(None, description="Solo si es distinta de la de expedición")
     descripcion_operacion: str | None = Field(None, max_length=500)
     forma_pago: MedioPago | None = None

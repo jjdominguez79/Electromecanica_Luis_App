@@ -16,6 +16,34 @@ HOY = date.today()
 def preparar_empresa(client):
     r = client.patch(f"{API}/configuracion", json={"razon_social": "Luis Moreno Gil", "nif": "12345678Z"})
     assert r.status_code == 200, r.text
+    r = client.post(f"{API}/ejercicios", json={"anio": HOY.year})
+    assert r.status_code == 201, r.text
+
+
+def test_ejercicios_y_series(client):
+    client.patch(f"{API}/configuracion", json={"razon_social": "Luis Moreno Gil", "nif": "12345678Z"})
+    orden_id = orden_terminada(client)
+
+    r = client.post(f"{API}/ordenes/{orden_id}/facturar", json={})
+    assert r.status_code == 409 and "ejercicio" in r.json()["detail"].lower()
+
+    abierto = client.post(f"{API}/ejercicios", json={"anio": HOY.year})
+    assert abierto.status_code == 201
+    assert abierto.json()["estado"] == "abierto"
+    assert {s["codigo"] for s in abierto.json()["series"]} >= {"F", "FS", "R"}
+
+    extra = client.post(f"{API}/ejercicios/{HOY.year}/series", json={
+        "tipo_documento": "factura", "codigo": "B", "descripcion": "Facturación especial",
+    })
+    assert extra.status_code == 201
+    r = client.post(f"{API}/ordenes/{orden_id}/facturar", json={"serie_codigo": "B"})
+    assert r.status_code == 201 and r.json()["codigo"] == f"B{HOY.year}/00001"
+    assert r.json()["ejercicio"] == HOY.year
+
+    assert client.post(f"{API}/ejercicios/{HOY.year}/cerrar").status_code == 200
+    otra = orden_terminada(client, matricula="2222 BBB")
+    r = client.post(f"{API}/ordenes/{otra}/facturar", json={})
+    assert r.status_code == 409 and "cerrado" in r.json()["detail"]
 
 
 def orden_terminada(client, lineas=None, nif="00000000T", tipo="particular", matricula="1234 ABC"):

@@ -55,7 +55,7 @@ El análisis funcional completo (módulos, fases y marco legal) está en el docu
 
 | Área | Tablas |
 |---|---|
-| Sistema | `usuarios`, `empleados`, `configuracion_taller` (fila única), `series`, `auditoria` |
+| Sistema | `usuarios`, `empleados`, `configuracion_taller` (fila única), `ejercicios`, `series`, `auditoria` |
 | Terceros | `clientes` (tipo, condiciones de pago), `consentimientos` (RGPD/LSSI) |
 | Vehículos | `vehiculos`, `vehiculo_titulares` (histórico de propietarios), `lecturas_km` |
 | Taller | `recepciones` (resguardo de depósito), `presupuestos` + `lineas_presupuesto`, `ordenes_reparacion` + `lineas_orden`, `tareas_orden`, `partes_trabajo` |
@@ -129,6 +129,11 @@ emitidos conservan la copia de los datos de entonces.
 
 ## Facturación, cobros y caja
 
+- **Ejercicios y series**: un administrador debe abrir cada ejercicio desde la pantalla
+  correspondiente o con `POST /api/v1/ejercicios`. La apertura crea las series iniciales;
+  se pueden añadir y desactivar otras. Una factura solo se emite si el ejercicio de su fecha
+  está abierto y la serie elegida está activa y corresponde a su tipo. Al llegar el 1 de enero
+  no se crea el nuevo ejercicio automáticamente.
 - **Facturar** una orden terminada o entregada: `POST /api/v1/ordenes/{id}/facturar`. Series
   `F` (completas), `FS` (simplificadas, solo hasta 400 € IVA incluido, art. 4.1 RD 1619/2012) y
   `R` (rectificativas), por ejercicio: `F2026/00001`. La fecha no puede ser futura ni anterior a la
@@ -214,6 +219,7 @@ Las demás rutas de `/api/v1` requieren sesión y aplican los permisos del rol.
 | POST/DELETE | `/api/v1/ordenes/{id}/lineas[/{linea}]`, POST `/{id}/ampliaciones` | Conceptos y averías ocultas |
 | POST/PATCH | `/api/v1/ordenes/{id}/tareas[/{t}]`, POST `/{t}/partes`, `/{t}/partes/{p}/cerrar` | Tareas y partes de trabajo |
 | GET | `/api/v1/ordenes/{id}/pdf?precios=` | Hoja de trabajo (sin precios) o copia de oficina |
+| GET/POST/PATCH | `/api/v1/ejercicios`, `/{anio}/abrir`, `/{anio}/cerrar`, `/{anio}/series` | Ejercicios fiscales y sus series |
 | GET | `/api/v1/facturas[/{id}]`, `/{id}/pdf` · `?cobro=pendiente` | Facturas (incluido el histórico) |
 | POST | `/api/v1/ordenes/{id}/facturar`, `/api/v1/facturas/{id}/rectificativa` | Emisión y rectificación |
 | POST/GET/DELETE | `/api/v1/facturas/{id}/cobros`, `/api/v1/cobros[/{id}]` | Cobros |

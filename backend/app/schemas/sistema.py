@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.enums import EntornoVerifactu, FormaJuridica, ProgramaContable, RegimenIva, Rol, TributacionRenta
+from app.models.enums import EntornoVerifactu, FormaJuridica, ProgramaContable, RegimenIva, Rol, TipoDocumento, TributacionRenta
 
 
 class Token(BaseModel):
@@ -127,3 +127,43 @@ class ConfiguracionRead(ConfiguracionBase):
     verifactu_certificado_titular: str | None = None
     verifactu_certificado_nif: str | None = None
     verifactu_certificado_caduca: date | None = None
+
+
+# --- Ejercicios y series ---
+
+
+class SerieRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tipo_documento: str
+    codigo: str
+    ejercicio: int
+    ultimo_numero: int
+    descripcion: str | None
+    activa: bool
+
+
+class EjercicioRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    anio: int
+    estado: str
+    abierto_en: datetime
+    cerrado_en: datetime | None
+    series: list[SerieRead] = Field(default_factory=list)
+
+
+class EjercicioCreate(BaseModel):
+    anio: int = Field(ge=2000, le=2200)
+
+
+class SerieCreate(BaseModel):
+    tipo_documento: TipoDocumento
+    codigo: str = Field(min_length=1, max_length=10, pattern=r"^[A-Za-z0-9_-]+$")
+    descripcion: str | None = Field(default=None, max_length=100)
+
+
+class SerieUpdate(BaseModel):
+    descripcion: str | None = Field(default=None, max_length=100)
+    activa: bool | None = None

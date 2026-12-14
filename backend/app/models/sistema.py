@@ -113,6 +113,22 @@ class ConfiguracionTaller(TimestampMixin, Base):
         return self.verifactu_certificado is not None
 
 
+class Ejercicio(Base):
+    """Ejercicio fiscal que debe abrirse expresamente antes de facturar."""
+
+    __tablename__ = "ejercicios"
+    __table_args__ = (
+        CheckConstraint("estado IN ('abierto', 'cerrado')", name="ck_ejercicios_estado"),
+    )
+
+    anio: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    estado: Mapped[str] = mapped_column(String(10), server_default="abierto")
+    abierto_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    abierto_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    cerrado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cerrado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+
+
 class Serie(Base):
     """Contador de numeración por tipo de documento, código de serie y ejercicio.
 
@@ -131,6 +147,7 @@ class Serie(Base):
     ejercicio: Mapped[int] = mapped_column(SmallInteger)
     ultimo_numero: Mapped[int] = mapped_column(Integer, server_default="0")
     descripcion: Mapped[str | None] = mapped_column(String(100))
+    activa: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class Festivo(Base):

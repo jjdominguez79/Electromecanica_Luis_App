@@ -42,6 +42,7 @@ from app.models.enums import (
 )
 from app.schemas.factura import FacturarOrdenIn, RectificativaIn
 from app.services import nif as nifs
+from app.services.ejercicios import exigir_abierto
 from app.services.importes import importe_linea, redondear, totales
 from app.services.numeracion import SERIES_POR_DEFECTO, siguiente_numero
 from app.verifactu import servicio as verifactu
@@ -77,11 +78,17 @@ def _comprobar_fecha(db: Session, serie: str, fecha: date) -> None:
         )
 
 
-def _numerar(db: Session, f: Factura, tipo: TipoFactura) -> None:
+def _numerar(db: Session, f: Factura, tipo: TipoFactura, codigo: str | None = None) -> None:
     doc = DOC_POR_TIPO[tipo]
-    serie_prevista = f"{SERIES_POR_DEFECTO[doc]}{f.fecha.year}"
+    ejercicio = exigir_abierto(db, f.fecha)
+    codigo = (codigo or SERIES_POR_DEFECTO[doc]).strip().upper()
+    serie_prevista = f"{codigo}{ejercicio.anio}"
     _comprobar_fecha(db, serie_prevista, f.fecha)
-    f.serie, f.numero = siguiente_numero(db, doc, f.fecha)
+    try:
+        f.serie, f.numero = siguiente_numero(db, doc, f.fecha, codigo, crear=False)
+    except ValueError as exc:
+        raise _error(str(exc), status.HTTP_422_UNPROCESSABLE_ENTITY) from exc
+    f.ejercicio = ejercicio.anio
 
 
 def _emitir(db: Session, f: Factura, conf: ConfiguracionTaller, yo: Usuario) -> None:
@@ -161,7 +168,7 @@ def facturar_orden(
             "(art. 4.1 RD 1619/2012): emite factura ordinaria",
             status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
-    _numerar(db, f, datos.tipo)
+    _numerar(db, f, datos.tipo, datos.serie_codigo)
     _emitir(db, f, conf, yo)
     orden.estado = EstadoOrden.FACTURADA.value
     return f

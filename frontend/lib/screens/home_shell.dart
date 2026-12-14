@@ -5,6 +5,7 @@ import '../models/taller.dart';
 import 'caja_screen.dart';
 import 'clientes_screen.dart';
 import 'empresa_screen.dart';
+import 'ejercicios_screen.dart';
 import 'facturas_screen.dart';
 import 'importacion_screen.dart';
 import 'recepciones_screen.dart';
@@ -57,6 +58,8 @@ class _HomeShellState extends State<HomeShell> {
       ],
       if (u.esAdmin)
         _Seccion(Icons.receipt_long, 'Facturas', FacturasScreen(api: api)),
+      if (u.esAdmin)
+        _Seccion(Icons.event_note, 'Ejercicios', EjerciciosScreen(api: api)),
       if (u.esAdmin)
         _Seccion(Icons.point_of_sale, 'Caja', CajaScreen(api: api)),
       if (u.esAdmin) _Seccion(Icons.store, 'Empresa', EmpresaScreen(api: api)),

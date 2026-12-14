@@ -35,9 +35,12 @@ class Factura(TimestampMixin, Base):
     __table_args__ = (UniqueConstraint("serie", "numero", name="uq_facturas_serie_numero"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    serie: Mapped[str] = mapped_column(String(10), server_default="A")
+    serie: Mapped[str] = mapped_column(String(15), server_default="A")
     numero: Mapped[int] = mapped_column(Integer)
     fecha: Mapped[date] = mapped_column(Date, index=True)
+    ejercicio: Mapped[int | None] = mapped_column(
+        ForeignKey("ejercicios.anio", ondelete="RESTRICT"), index=True
+    )
 
     cliente_id: Mapped[int | None] = mapped_column(
         ForeignKey("clientes.id", ondelete="RESTRICT"), index=True

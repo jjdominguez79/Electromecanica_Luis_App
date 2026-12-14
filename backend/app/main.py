@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     caja,
     clientes,
+    ejercicios,
     facturas,
     festivos,
     health,
@@ -51,6 +52,7 @@ app.include_router(health.router)
 for router in (
     sistema.auth_router,
     sistema.router,
+    ejercicios.router,
     clientes.router,
     vehiculos.router,
     recepciones.router,

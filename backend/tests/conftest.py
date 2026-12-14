@@ -47,7 +47,7 @@ def _limpiar():
                 "ordenes_reparacion, presupuestos, recepciones, lecturas_km, vehiculo_titulares, "
                 "cliente_comunicaciones, consentimientos, caja_movimientos, cobros, caja_sesiones, verifactu_registros, "
                 "verifactu_envios, festivos, lineas_factura, facturas, vehiculos, clientes, empleados, "
-                "auditoria, usuarios, series RESTART IDENTITY CASCADE"
+                "auditoria, usuarios, series, ejercicios RESTART IDENTITY CASCADE"
             )
         )
         conn.execute(

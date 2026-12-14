@@ -25,20 +25,25 @@ SERIES_POR_DEFECTO: dict[TipoDocumento, str] = {
 
 
 def siguiente_numero(
-    db: Session, tipo: TipoDocumento, fecha: date, codigo: str | None = None
+    db: Session, tipo: TipoDocumento, fecha: date, codigo: str | None = None, *, crear: bool = True
 ) -> tuple[str, int]:
     """Devuelve (serie, número). La serie incluye el ejercicio: 'OR2026'."""
     codigo = codigo or SERIES_POR_DEFECTO[tipo]
     ejercicio = fecha.year
-    db.execute(
-        insert(Serie)
-        .values(tipo_documento=tipo.value, codigo=codigo, ejercicio=ejercicio, ultimo_numero=0)
-        .on_conflict_do_nothing(constraint="uq_series_tipo_codigo_ejercicio")
-    )
+    if crear:
+        db.execute(
+            insert(Serie)
+            .values(tipo_documento=tipo.value, codigo=codigo, ejercicio=ejercicio, ultimo_numero=0)
+            .on_conflict_do_nothing(constraint="uq_series_tipo_codigo_ejercicio")
+        )
     serie = db.scalars(
         select(Serie)
         .where(Serie.tipo_documento == tipo.value, Serie.codigo == codigo, Serie.ejercicio == ejercicio)
         .with_for_update()
-    ).one()
+    ).one_or_none()
+    if serie is None:
+        raise ValueError(f"La serie {codigo} no existe en el ejercicio {ejercicio}")
+    if not serie.activa:
+        raise ValueError(f"La serie {codigo} del ejercicio {ejercicio} está desactivada")
     serie.ultimo_numero += 1
     return f"{codigo}{ejercicio}", serie.ultimo_numero
