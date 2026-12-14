@@ -11,6 +11,16 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+class ConfiguracionInicialEstado(BaseModel):
+    requerida: bool
+
+
+class PrimerAdministradorCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+    nombre: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+
+
 class UsuarioBase(BaseModel):
     username: str = Field(min_length=3, max_length=50)
     nombre: str = Field(min_length=1, max_length=120)

@@ -100,6 +100,25 @@ class ApiClient {
       );
 
   // ---- Sesión ----
+  Future<bool> requiereConfiguracionInicial() async {
+    final estado = await _get('/auth/setup');
+    return estado['requerida'] as bool;
+  }
+
+  Future<Usuario> crearPrimerAdministrador({
+    required String usuario,
+    required String nombre,
+    required String password,
+  }) async {
+    final respuesta = await _post('/auth/setup', {
+      'username': usuario,
+      'nombre': nombre,
+      'password': password,
+    });
+    token = respuesta['access_token'] as String;
+    return yo();
+  }
+
   Future<Usuario> login(String usuario, String password) async {
     final r = await _http.post(
       _uri('/auth/login'),

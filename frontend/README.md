@@ -14,7 +14,8 @@ flutter run -d windows
 flutter run -d chrome --web-port=8080
 ```
 
-El administrador gestiona las cuentas en **Usuarios**. El empleado ve **Mis trabajos**,
+En una instalación vacía, el asistente inicial crea la primera cuenta administradora.
+Después, el administrador gestiona las demás cuentas en **Usuarios**. El empleado ve **Mis trabajos**,
 con sus tareas asignadas, y puede actualizar su estado, escribir observaciones y fichar.
 El [README raíz](../README.md) describe la creación del primer administrador y el
 instalador Windows.

@@ -5,7 +5,7 @@ from enum import Enum
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,9 +17,11 @@ from app.models import ConfiguracionTaller, Empleado, RegistroFacturacion, Usuar
 from app.schemas.sistema import (
     ConfiguracionRead,
     ConfiguracionUpdate,
+    ConfiguracionInicialEstado,
     EmpleadoBase,
     EmpleadoRead,
     EmpleadoUpdate,
+    PrimerAdministradorCreate,
     Token,
     UsuarioCreate,
     UsuarioRead,
@@ -43,6 +45,50 @@ def _usuario_read(u: Usuario) -> UsuarioRead:
         activo=u.activo,
         empleado_id=u.empleado.id if u.empleado else None,
     )
+
+
+@auth_router.get("/setup", response_model=ConfiguracionInicialEstado)
+def estado_configuracion_inicial(db: Session = Depends(get_db)):
+    """Indica si una instalación nueva necesita su primera cuenta."""
+    existe = db.scalar(select(Usuario.id).limit(1))
+    return ConfiguracionInicialEstado(requerida=existe is None)
+
+
+@auth_router.post("/setup", response_model=Token, status_code=status.HTTP_201_CREATED)
+def crear_primer_administrador(
+    datos: PrimerAdministradorCreate, db: Session = Depends(get_db)
+):
+    """Crea una única cuenta administradora en una base completamente vacía.
+
+    El bloqueo evita que dos asistentes abiertos al mismo tiempo puedan crear
+    dos cuentas sin autenticar. Si ya hay cualquier usuario, la administración
+    de cuentas debe hacerse desde una sesión de administrador o mediante la CLI
+    de recuperación.
+    """
+    db.execute(text("LOCK TABLE usuarios IN EXCLUSIVE MODE"))
+    if db.scalar(select(Usuario.id).limit(1)) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "La configuración inicial ya se ha completado"
+        )
+    username = datos.username.strip().lower()
+    nombre = datos.nombre.strip()
+    if len(username) < 3 or not nombre:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "El usuario debe tener al menos 3 caracteres y el nombre no puede estar vacío",
+        )
+    usuario = Usuario(
+        username=username,
+        nombre=nombre,
+        rol=Rol.ADMIN.value,
+        activo=True,
+        password_hash=hash_password(datos.password),
+    )
+    db.add(usuario)
+    db.flush()
+    token = crear_token(usuario.id, usuario.rol)
+    db.commit()
+    return Token(access_token=token)
 
 
 @auth_router.post("/login", response_model=Token)

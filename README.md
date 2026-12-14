@@ -8,8 +8,8 @@ Este repositorio contiene **dos aplicaciones diferentes**:
 ## Instalar en Windows sin Docker ni hosting
 
 Ejecuta `Electromecanica-Luis-Local-Setup-1.0.0-x64.exe` en Windows x64 y abre
-**Electromecánica Luis (local)** en Inicio. En el primer arranque, la consola pide
-crear el administrador. El instalador lleva el cliente Flutter, la API con su propio
+**Electromecánica Luis (local)** en Inicio. En el primer arranque, la aplicación muestra
+el asistente para crear el administrador. El instalador lleva el cliente Flutter, la API con su propio
 runtime de Python, PostgreSQL 16, los componentes de Visual C++ y el lector de
 Access con su runtime Java. Se instala para el usuario actual y puede copiarse
 desde un pendrive.
@@ -70,8 +70,9 @@ El informe queda en `resultado\informe.json`.
 El instalador x64 incluye el cliente Flutter, la API y PostgreSQL. El ordenador necesita
 Docker Desktop con el motor de contenedores Linux y el runtime de Visual C++ x64.
 Ejecuta `Electromecanica-Luis-Setup-1.0.0-x64.exe` y abre **Electromecánica Luis** desde
-Inicio. En el primer arranque, la consola pide el usuario, el nombre y la contraseña del
-administrador. Después abre la aplicación. La primera puesta en marcha puede tardar
+Inicio. En el primer arranque, la aplicación muestra un asistente para crear la cuenta
+administradora principal (propone `Gestinem` como usuario y nombre). Al completarlo,
+inicia la sesión automáticamente. La primera puesta en marcha puede tardar
 mientras se cargan las imágenes incluidas.
 
 El administrador da de alta cuentas en **Usuarios** y asigna tareas desde **Taller**.

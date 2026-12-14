@@ -4,6 +4,41 @@ from decimal import Decimal
 from app.models import Factura, LineaFactura
 
 
+def test_asistente_crea_solo_el_primer_administrador(anonimo):
+    estado = anonimo.get("/api/v1/auth/setup")
+    assert estado.status_code == 200
+    assert estado.json() == {"requerida": True}
+
+    creado = anonimo.post(
+        "/api/v1/auth/setup",
+        json={
+            "username": " Gestinem ",
+            "nombre": " Gestinem ",
+            "password": "segura-123",
+        },
+    )
+    assert creado.status_code == 201
+    token = creado.json()["access_token"]
+
+    yo = anonimo.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert yo.status_code == 200
+    assert yo.json()["username"] == "gestinem"
+    assert yo.json()["rol"] == "admin"
+    assert anonimo.get("/api/v1/auth/setup").json() == {"requerida": False}
+
+    repetido = anonimo.post(
+        "/api/v1/auth/setup",
+        json={
+            "username": "intruso",
+            "nombre": "Otra persona",
+            "password": "segura-456",
+        },
+    )
+    assert repetido.status_code == 409
+
+
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200

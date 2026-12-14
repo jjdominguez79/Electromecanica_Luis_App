@@ -22,6 +22,9 @@ Map<String, dynamic> _pagina(List<Map<String, dynamic>> items) => {
 
 MockClient _api(String rol) => MockClient((request) async {
   final path = request.url.path;
+  if (path == '/api/v1/auth/setup') {
+    return _json({'requerida': false});
+  }
   if (path == '/api/v1/auth/login') {
     return request.body.contains('password=buena')
         ? _json({'access_token': 'tok', 'token_type': 'bearer'})
@@ -63,6 +66,7 @@ MockClient _api(String rol) => MockClient((request) async {
 });
 
 Future<void> _entrar(WidgetTester tester, String password) async {
+  await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).at(0), 'u');
   await tester.enterText(find.byType(TextField).at(1), password);
   await tester.tap(find.text('Entrar'));
@@ -70,6 +74,57 @@ Future<void> _entrar(WidgetTester tester, String password) async {
 }
 
 void main() {
+  testWidgets('el primer arranque crea el administrador', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var creado = false;
+    final api = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/api/v1/auth/setup' && request.method == 'GET') {
+        return _json({'requerida': true});
+      }
+      if (path == '/api/v1/auth/setup' && request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['username'], 'Gestinem');
+        expect(body['nombre'], 'Gestinem');
+        expect(body['password'], 'segura-123');
+        creado = true;
+        return _json({'access_token': 'tok', 'token_type': 'bearer'}, 201);
+      }
+      expect(request.headers['Authorization'], 'Bearer tok');
+      if (path == '/api/v1/auth/me') {
+        return _json({
+          'id': 1,
+          'username': 'gestinem',
+          'nombre': 'Gestinem',
+          'rol': 'admin',
+          'activo': true,
+          'empleado_id': null,
+        });
+      }
+      return _json(_pagina([]));
+    });
+
+    await tester.pumpWidget(
+      TallerApp(
+        api: ApiClient(httpClient: api, baseUrl: 'http://api'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Configuración inicial'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(2), 'segura-123');
+    await tester.enterText(find.byType(TextFormField).at(3), 'segura-123');
+    final crear = find.text('Crear administrador y entrar');
+    await tester.ensureVisible(crear);
+    await tester.tap(crear);
+    await tester.pumpAndSettle();
+
+    expect(creado, isTrue);
+    expect(find.text('Usuarios'), findsOneWidget);
+  });
+
   testWidgets('login fallido muestra el error', (tester) async {
     await tester.pumpWidget(
       TallerApp(

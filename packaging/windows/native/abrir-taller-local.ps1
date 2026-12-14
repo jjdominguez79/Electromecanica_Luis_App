@@ -120,15 +120,6 @@ try {
     }
     if ($SoloBackend) { exit 0 }
 
-    & $exeApi cli hay-admin
-    if ($LASTEXITCODE -eq 3) {
-        Write-Host 'Crea la primera cuenta de administrador del taller.'
-        $usuario = Read-Host 'Usuario'
-        $nombre = Read-Host 'Nombre'
-        & $exeApi cli crear-usuario -- $usuario $nombre
-    }
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo comprobar o crear el administrador.' }
-
     Remove-Item Env:DATABASE_URL, Env:SECRET_KEY -ErrorAction SilentlyContinue
     Start-Process -FilePath $exeApp -WorkingDirectory (Split-Path -Parent $exeApp)
     exit 0

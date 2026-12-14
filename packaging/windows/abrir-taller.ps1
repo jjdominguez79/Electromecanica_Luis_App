@@ -79,15 +79,6 @@ try {
     }
     if ($SoloBackend) { return }
 
-    & $docker @argsCompose exec -T api python -m app.cli hay-admin
-    if ($LASTEXITCODE -eq 3) {
-        Write-Host 'Crea la primera cuenta de administrador del taller.'
-        $usuario = Read-Host 'Usuario'
-        $nombre = Read-Host 'Nombre'
-        & $docker @argsCompose exec api python -m app.cli crear-usuario -- $usuario $nombre
-    }
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo comprobar o crear el administrador.' }
-
     $cliente = Join-Path $PSScriptRoot 'cliente'
     Start-Process -FilePath (Join-Path $cliente 'taller_app.exe') -WorkingDirectory $cliente
 }

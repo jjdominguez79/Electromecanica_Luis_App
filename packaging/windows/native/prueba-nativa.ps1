@@ -44,11 +44,16 @@ try {
     $env:DATABASE_URL = "postgresql+psycopg://taller:$($claves.POSTGRES_PASSWORD)@127.0.0.1:58765/taller"
     $env:SECRET_KEY = $claves.SECRET_KEY
     $password = [Guid]::NewGuid().ToString('N')
-    $password | & (Join-Path $app 'backend\taller-api.exe') cli crear-usuario --password-stdin administrador 'Administrador de prueba'
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el primer administrador.' }
+    $estadoInicial = Invoke-RestMethod "$base/api/v1/auth/setup"
+    if (-not $estadoInicial.requerida) { throw 'La base nueva no solicito la configuracion inicial.' }
+    $altaInicial = @{
+        username = 'administrador'
+        nombre = 'Administrador de prueba'
+        password = $password
+    } | ConvertTo-Json
+    $token = Invoke-RestMethod "$base/api/v1/auth/setup" -Method Post -ContentType 'application/json' -Body $altaInicial
     Remove-Item Env:DATABASE_URL, Env:SECRET_KEY
 
-    $token = Invoke-RestMethod "$base/api/v1/auth/login" -Method Post -Body @{ username = 'administrador'; password = $password }
     $auth = @{ Authorization = "Bearer $($token.access_token)" }
     $usuario = Invoke-RestMethod "$base/api/v1/auth/me" -Headers $auth
     if ($usuario.rol -ne 'admin') { throw 'No se pudo entrar con el administrador.' }
